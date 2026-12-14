@@ -191,6 +191,34 @@ pub fn read_exif(bytes: &[u8]) -> Option<Exif> {
 mod tests {
     use super::*;
 
+    /// Broken and hostile EXIF blocks (random bytes, every truncation, offsets and counts pointing
+    /// anywhere, both byte orders): parsing gives Some or None, never panics or loops.
+    #[test]
+    fn hostile_exif_never_panics() {
+        let mut seed = 0x2545_f491_4f6c_dd1du64;
+        let mut rnd = move || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
+        let mut base = b"II*\0\x08\0\0\0\x03\0\x0f\x01\x02\0\xff\xff\xff\x7f\x20\0\0\0\x69\x87\x04\0\x01\0\0\0\x30\0\0\0\x12\x01\x03\0\x01\0\0\0\x06\0\0\0".to_vec();
+        base.resize(96, 0);
+        for i in 0..base.len() {
+            let _ = parse_tiff(&base[..i]);
+        }
+        for round in 0..3000 {
+            let mut b = if round % 2 == 0 { base.clone() } else { b"MM\0*\0\0\0\x08".to_vec() };
+            let n = 8 + (rnd() % 200) as usize;
+            b.resize(n.max(b.len()), 0);
+            for _ in 0..(1 + rnd() % 12) {
+                let at = (rnd() as usize) % b.len();
+                b[at] = rnd() as u8;
+            }
+            let _ = parse_tiff(&b);
+        }
+    }
+
     fn tiff() -> Vec<u8> {
         // Big-endian TIFF: IFD0 with Make, Orientation=6, ExifIFD; ExifIFD with DateTimeOriginal and FNumber.
         let mut b = b"MM\0*\0\0\0\x08".to_vec();
