@@ -1,0 +1,283 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! The audio player (FileViewers.kt's AudioPlayerScreen) on GStreamer: play and pause, ten seconds
+//! back and forward, a position bar, and the title, artist and album the file names. Files on this
+//! phone and on servers gvfs reaches play where they are (streamed); files in archives, in vaults
+//! and on other servers are copied to the cache first and the copy is deleted when the player
+//! closes. It plays while its page is open, and pauses when you leave FilesCtrl.
+
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+
+use adw::prelude::*;
+use gst::prelude::*;
+use gtk::glib;
+
+use super::TempCopy;
+use crate::fs::{FileEntry, FsError, R, registry};
+use crate::i18n::{f, t};
+use crate::rt;
+use crate::ui::widgets::*;
+use crate::ui::window::Window;
+
+/// "1:05" or "1:02:03".
+pub fn time(ms: i64) -> String {
+    let s = ms.max(0) / 1000;
+    if s >= 3600 { format!("{}:{:02}:{:02}", s / 3600, s % 3600 / 60, s % 60) } else { format!("{}:{:02}", s / 60, s % 60) }
+}
+
+/// Where GStreamer reads [e] from: a URI, and the temporary copy behind it if one was made.
+fn source(e: &FileEntry) -> R<(String, Option<TempCopy>)> {
+    let v = registry::get(&e.vfs)?;
+    let direct = e.vfs == crate::fs::local::ID || e.vfs.starts_with(registry::NET) || e.vfs.starts_with(registry::GIO);
+    if direct {
+        if let Some(p) = v.local_path(&e.path).filter(|p| p.exists()) {
+            return Ok((gtk::gio::File::for_path(p).uri().to_string(), None));
+        }
+        if let Some(u) = v.uri(&e.path) {
+            return Ok((u, None));
+        }
+    }
+    // A copy in the cache (vault files decrypted only there, and deleted again).
+    let dir = crate::data::paths::cache_dir().join("play");
+    let _ = std::fs::create_dir_all(&dir);
+    let ext = crate::fs::ext_of(&e.name);
+    let path = dir.join(format!("{}-{}.{}", std::process::id(), crate::data::paths::now_ms(), if ext.is_empty() { "bin".into() } else { ext }));
+    let copy = TempCopy(path.clone());
+    let mut input = v.open_read(&e.path)?;
+    let mut out = std::fs::File::create(&path).map_err(|x| FsError::from_io(x, t("Writing"), &path.to_string_lossy()))?;
+    crate::fs::copy_stream(&mut input, &mut out, |_| true)?;
+    Ok((gtk::gio::File::for_path(&path).uri().to_string(), Some(copy)))
+}
+
+pub fn open(win: &Window, e: &FileEntry) {
+    let (page, tv, _, _) = super::frame(&e.name, Some(&crate::ui::util::size(e.size)), "audio");
+    tv.set_content(Some(&super::spinner()));
+    let e = e.clone();
+    let tv2 = tv.clone();
+    let (w, p) = (win.clone(), page.clone());
+    rt::spawn_local(async move {
+        let e2 = e.clone();
+        match rt::thread(move || source(&e2)).await {
+            Err(err) => tv2.set_content(Some(&super::error_view(&e.name, &err.msg))),
+            Ok((uri, copy)) => player(&w, &p, &tv2, &e, uri, copy),
+        }
+    });
+    win.push(&page);
+}
+
+fn player(win: &Window, page: &adw::NavigationPage, tv: &adw::ToolbarView, e: &FileEntry, uri: String, copy: Option<TempCopy>) {
+    let fail = {
+        let (tv, name) = (tv.clone(), e.name.clone());
+        move |msg: &str| tv.set_content(Some(&super::error_view(&name, &f("This file can't be played here ({error}). Try another app.", &[("error", &msg)]))))
+    };
+    if gst::init().is_err() {
+        fail("GStreamer");
+        return;
+    }
+    let Ok(pb) = gst::ElementFactory::make("playbin").build() else {
+        fail("playbin");
+        return;
+    };
+    pb.set_property("uri", &uri);
+    // Audio only: no window for a video track or cover art.
+    pb.set_property_from_str("flags", "audio+soft-volume");
+    let copy = Rc::new(RefCell::new(copy));
+
+    let col = vbox(12);
+    col.set_valign(gtk::Align::Center);
+    col.set_margin_start(24);
+    col.set_margin_end(24);
+    let tile = gtk::Box::builder().css_classes(["message-tile"]).halign(gtk::Align::Center).width_request(120).height_request(120).build();
+    let note = icon("audio-x-generic-symbolic", 56, &["accent-icon"]);
+    note.set_hexpand(true);
+    tile.append(&note);
+    col.append(&tile);
+    let title = gtk::Label::builder().label(&e.name).wrap(true).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).justify(gtk::Justification::Center).css_classes(["title-2"]).margin_top(12).build();
+    let artist = gtk::Label::builder().ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["dim-label"]).visible(false).build();
+    col.append(&title);
+    col.append(&artist);
+    let scale = gtk::Scale::with_range(gtk::Orientation::Horizontal, 0.0, 1.0, 0.001);
+    scale.set_draw_value(false);
+    scale.set_margin_top(12);
+    col.append(&scale);
+    let times = hbox(0);
+    let pos_l = gtk::Label::builder().label("0:00").xalign(0.0).hexpand(true).css_classes(["mono", "dim-label"]).build();
+    let dur_l = gtk::Label::builder().label("0:00").css_classes(["mono", "dim-label"]).build();
+    times.append(&pos_l);
+    times.append(&dur_l);
+    col.append(&times);
+    let buttons = hbox(16);
+    buttons.set_halign(gtk::Align::Center);
+    buttons.set_margin_top(8);
+    col.append(&buttons);
+    tv.set_content(Some(&col));
+
+    let playing = Rc::new(Cell::new(false));
+    let duration = Rc::new(Cell::new(0i64));
+    let dragging = Rc::new(Cell::new(false));
+    let position = {
+        let pb = pb.clone();
+        move || pb.query_position::<gst::ClockTime>().map(|c| c.mseconds() as i64).unwrap_or(0)
+    };
+    let seek = {
+        let pb = pb.clone();
+        move |ms: i64| {
+            let _ = pb.seek_simple(gst::SeekFlags::FLUSH | gst::SeekFlags::KEY_UNIT, gst::ClockTime::from_mseconds(ms.max(0) as u64));
+        }
+    };
+    let play_btn = gtk::Button::builder().icon_name("media-playback-start-symbolic").tooltip_text(t("Play")).css_classes(["square-button", "accent-button"]).build();
+    let set_playing = {
+        let (pb, playing, btn) = (pb.clone(), playing.clone(), play_btn.clone());
+        Rc::new(move |on: bool| {
+            playing.set(on);
+            let _ = pb.set_state(if on { gst::State::Playing } else { gst::State::Paused });
+            btn.set_icon_name(if on { "media-playback-pause-symbolic" } else { "media-playback-start-symbolic" });
+            btn.set_tooltip_text(Some(if on { t("Pause") } else { t("Play") }));
+        })
+    };
+    {
+        let (position, seek) = (position.clone(), seek.clone());
+        buttons.append(&square_button("media-seek-backward-symbolic", t("10 seconds back"), move || seek(position() - 10_000)));
+    }
+    {
+        let (sp, playing, duration, position, seek) = (set_playing.clone(), playing.clone(), duration.clone(), position.clone(), seek.clone());
+        play_btn.connect_clicked(move |_| {
+            if playing.get() {
+                sp(false);
+            } else {
+                if duration.get() > 0 && position() >= duration.get() - 200 {
+                    seek(0);
+                }
+                sp(true);
+            }
+        });
+    }
+    buttons.append(&play_btn);
+    {
+        let (position, seek, duration) = (position.clone(), seek.clone(), duration.clone());
+        buttons.append(&square_button("media-seek-forward-symbolic", t("10 seconds forward"), move || {
+            let d = duration.get();
+            let to = position() + 10_000;
+            seek(if d > 0 { to.min(d) } else { to });
+        }));
+    }
+
+    // The bar: dragging shows the time, letting go seeks.
+    {
+        let (d0, du0, pos_l) = (dragging.clone(), duration.clone(), pos_l.clone());
+        let drag = gtk::GestureClick::new();
+        let d2 = dragging.clone();
+        drag.connect_pressed(move |_, _, _, _| d2.set(true));
+        let (d3, s3, du3, sc3) = (dragging.clone(), seek.clone(), duration.clone(), scale.clone());
+        drag.connect_released(move |_, _, _, _| {
+            d3.set(false);
+            if du3.get() > 0 {
+                s3((sc3.value() * du3.get() as f64) as i64);
+            }
+        });
+        scale.add_controller(drag);
+        scale.connect_value_changed(move |s| {
+            if d0.get() && du0.get() > 0 {
+                pos_l.set_label(&time((s.value() * du0.get() as f64) as i64));
+            }
+        });
+        let (d4, s4, du4) = (dragging.clone(), seek.clone(), duration.clone());
+        scale.connect_change_value(move |_, _, v| {
+            if !d4.get() && du4.get() > 0 {
+                s4((v * du4.get() as f64) as i64);
+            }
+            glib::Propagation::Proceed
+        });
+    }
+
+    // Tags, errors and the end.
+    let bus = pb.bus().expect("bus");
+    let watch = {
+        let (title, artist, fail, sp, name) = (title.clone(), artist.clone(), fail.clone(), set_playing.clone(), e.name.clone());
+        bus.add_watch_local(move |_, msg| {
+            use gst::MessageView;
+            match msg.view() {
+                MessageView::Tag(tg) => {
+                    let tags = tg.tags();
+                    let get = |k: &str| tags.generic(k).and_then(|v| v.get::<String>().ok()).filter(|s| !s.trim().is_empty());
+                    if let Some(tl) = get("title") {
+                        title.set_label(&tl);
+                    } else {
+                        title.set_label(&name);
+                    }
+                    let line: Vec<String> = [get("artist"), get("album")].into_iter().flatten().collect();
+                    if !line.is_empty() {
+                        artist.set_label(&line.join(" · "));
+                        artist.set_visible(true);
+                    }
+                }
+                MessageView::Error(er) => {
+                    fail(&er.error().message().to_string());
+                }
+                MessageView::Eos(_) => sp(false),
+                _ => {}
+            }
+            glib::ControlFlow::Continue
+        })
+        .ok()
+    };
+    let watch = Rc::new(RefCell::new(watch));
+
+    // Position: four times a second while the page lives.
+    {
+        let (scale, pos_l, dur_l, duration, dragging, pb, position) = (scale.clone(), pos_l.clone(), dur_l.clone(), duration.clone(), dragging.clone(), pb.clone(), position.clone());
+        let wk = page.downgrade();
+        glib::timeout_add_local(std::time::Duration::from_millis(250), move || {
+            if wk.upgrade().is_none() {
+                return glib::ControlFlow::Break;
+            }
+            if duration.get() <= 0 {
+                if let Some(d) = pb.query_duration::<gst::ClockTime>() {
+                    duration.set(d.mseconds() as i64);
+                    dur_l.set_label(&time(d.mseconds() as i64));
+                }
+            }
+            if !dragging.get() {
+                let p = position();
+                pos_l.set_label(&time(p));
+                if duration.get() > 0 {
+                    scale.set_value(p as f64 / duration.get() as f64);
+                }
+            }
+            glib::ControlFlow::Continue
+        });
+    }
+    // Starts playing; pauses when FilesCtrl is left; stops when the page closes.
+    set_playing(true);
+    {
+        let sp = set_playing.clone();
+        let playing = playing.clone();
+        let wk = page.downgrade();
+        let id = win.widget().connect_is_active_notify(move |w| {
+            if !w.is_active() && playing.get() && wk.upgrade().is_some() {
+                sp(false);
+            }
+        });
+        let w = win.widget().clone();
+        let id = RefCell::new(Some(id));
+        let (pb, copy, watch) = (pb.clone(), copy.clone(), watch.clone());
+        page.connect_hidden(move |_| {
+            let _ = pb.set_state(gst::State::Null);
+            watch.borrow_mut().take();
+            copy.borrow_mut().take();
+            if let Some(id) = id.borrow_mut().take() {
+                w.disconnect(id);
+            }
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn times() {
+        assert_eq!(super::time(65_000), "1:05");
+        assert_eq!(super::time(3_723_000), "1:02:03");
+        assert_eq!(super::time(-5), "0:00");
+    }
+}
