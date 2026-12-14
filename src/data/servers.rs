@@ -1,0 +1,479 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Saved network locations (Servers.kt). The list is sealed at rest with the data key; passwords and
+//! private keys are also encrypted one by one with the credentials key in the keyring and, while the
+//! app lock is on, with the lock's key too, so they can't be read while FilesCtrl is locked.
+
+use std::sync::Mutex;
+
+use serde::{Deserialize, Serialize};
+
+use crate::data::{keys, paths, sealed};
+use crate::i18n::t;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "UPPERCASE")]
+pub enum Proto {
+    #[default]
+    Nfs,
+    Smb,
+    Sftp,
+    Ftp,
+    #[serde(rename = "WEBDAV")]
+    WebDav,
+}
+
+pub const PROTOS: [Proto; 5] = [Proto::Nfs, Proto::Smb, Proto::Sftp, Proto::Ftp, Proto::WebDav];
+
+impl Proto {
+    pub fn label(self) -> &'static str {
+        match self {
+            Proto::Nfs => "NFS",
+            Proto::Smb => "SMB",
+            Proto::Sftp => "SFTP",
+            Proto::Ftp => "FTP",
+            Proto::WebDav => "WebDAV",
+        }
+    }
+    pub fn default_port(self, secure: bool) -> u16 {
+        match self {
+            Proto::Nfs => 0,
+            Proto::Smb => 445,
+            Proto::Sftp => 22,
+            Proto::Ftp => 21,
+            Proto::WebDav => {
+                if secure {
+                    443
+                } else {
+                    80
+                }
+            }
+        }
+    }
+    pub fn hint(self) -> &'static str {
+        match self {
+            Proto::Nfs => t("Linux servers and NAS boxes (NFSv3 / v4)."),
+            Proto::Smb => t("Windows shares, Samba and most NAS boxes (SMB 2/3)."),
+            Proto::Sftp => t("Files over SSH, on any machine running an SSH server."),
+            Proto::Ftp => t("FTP servers, optionally encrypted with TLS (FTPS)."),
+            Proto::WebDav => t("Nextcloud, ownCloud and other WebDAV servers."),
+        }
+    }
+    pub fn icon(self) -> &'static str {
+        match self {
+            Proto::Nfs => "network-server-symbolic",
+            Proto::Smb => "network-workgroup-symbolic",
+            Proto::Sftp => "utilities-terminal-symbolic",
+            Proto::Ftp => "network-transmit-receive-symbolic",
+            Proto::WebDav => "weather-overcast-symbolic",
+        }
+    }
+}
+
+/// A saved network location; which fields matter depends on [type_]. The JSON names are the
+/// Android app's, so backups move between the two.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct NetServer {
+    pub id: String,
+    #[serde(rename = "type")]
+    pub type_: Proto,
+    pub name: String,
+    pub host: String,
+    /// 0 = the protocol's default. NFS: the NFS port (0 = portmapper / 2049).
+    pub port: u16,
+    /// NFS: export path. SMB: "share" or "share/folder" (empty = list shares). Others: start folder.
+    pub path: String,
+    pub username: String,
+    /// In memory: the password (SFTP with a key: its passphrase). On disk: encrypted.
+    pub password: String,
+    pub domain: String,
+    /// SFTP: private key text (OpenSSH/PEM). On disk: encrypted.
+    pub private_key: String,
+    /// SFTP: the confirmed host key's fingerprint ("SHA256:…").
+    pub host_key: String,
+    /// FTPS / WebDAV over HTTPS with [insecure_tls]: SHA-256 of the certificate the user accepted.
+    pub cert_pin: String,
+    pub smb_signing: bool,
+    pub smb_encrypt: bool,
+    pub guest: bool,
+    /// FTP: FTPS (explicit TLS). WebDAV: HTTPS.
+    pub secure: bool,
+    pub insecure_tls: bool,
+    /// WebDAV over plain HTTP: the address the user accepted the warning for.
+    pub http_accepted_host: String,
+    pub read_only: bool,
+    pub timeout_sec: u32,
+    /// NFS: 0 = auto (v3, then v4), 3, 4 or 42.
+    pub version: u32,
+    pub uid: u32,
+    pub gid: u32,
+    pub mount_port: u16,
+    /// SFTP: another saved SFTP server to connect through ("" = direct).
+    pub jump_id: String,
+}
+
+impl Default for NetServer {
+    fn default() -> Self {
+        NetServer {
+            id: new_id(),
+            type_: Proto::Nfs,
+            name: String::new(),
+            host: String::new(),
+            port: 0,
+            path: String::new(),
+            username: String::new(),
+            password: String::new(),
+            domain: String::new(),
+            private_key: String::new(),
+            host_key: String::new(),
+            cert_pin: String::new(),
+            smb_signing: true,
+            smb_encrypt: false,
+            guest: false,
+            secure: false,
+            insecure_tls: false,
+            http_accepted_host: String::new(),
+            read_only: false,
+            timeout_sec: 10,
+            version: 0,
+            uid: 1000,
+            gid: 1000,
+            mount_port: 0,
+            jump_id: String::new(),
+        }
+    }
+}
+
+pub fn new_id() -> String {
+    use rand::Rng;
+    let mut r = rand::thread_rng();
+    (0..8).map(|_| char::from_digit(r.gen_range(0..16), 16).unwrap()).collect()
+}
+
+impl NetServer {
+    pub fn title(&self) -> String {
+        if self.name.trim().is_empty() { self.host.clone() } else { self.name.clone() }
+    }
+    pub fn effective_port(&self) -> u16 {
+        if self.port > 0 { self.port } else { self.type_.default_port(self.secure) }
+    }
+    /// WebDAV over plain HTTP.
+    pub fn is_plain_http(&self) -> bool {
+        self.type_ == Proto::WebDav && !self.secure
+    }
+    pub fn http_accepted(&self) -> bool {
+        self.is_plain_http() && !self.http_accepted_host.trim().is_empty() && self.http_accepted_host.trim().eq_ignore_ascii_case(self.host.trim())
+    }
+    pub fn scheme(&self) -> &'static str {
+        match self.type_ {
+            Proto::Nfs => "nfs",
+            Proto::Smb => "smb",
+            Proto::Sftp => "sftp",
+            Proto::Ftp => {
+                if self.secure {
+                    "ftps"
+                } else {
+                    "ftp"
+                }
+            }
+            Proto::WebDav => {
+                if self.secure {
+                    "davs"
+                } else {
+                    "dav"
+                }
+            }
+        }
+    }
+    /// e.g. smb://nas/media/x, for showing and "Copy path".
+    pub fn url(&self, inner: &str) -> String {
+        let base = format!("/{}", self.path.trim_matches('/'));
+        let full = format!("{}/{}", base.trim_end_matches('/'), inner.trim_start_matches('/'));
+        let full = full.trim_end_matches('/');
+        let full = if full.is_empty() { "/" } else { full };
+        let default = self.port == 0 || self.port == self.type_.default_port(self.secure);
+        let host = if self.host.contains(':') && !self.host.starts_with('[') { format!("[{}]", self.host) } else { self.host.clone() };
+        format!("{}://{}{}{}", self.scheme(), host, if default { String::new() } else { format!(":{}", self.port) }, full)
+    }
+    /// Same protocol, address, port, folder and user (backups don't add a server twice).
+    pub fn same_as(&self, o: &NetServer) -> bool {
+        self.type_ == o.type_ && self.host.trim().eq_ignore_ascii_case(o.host.trim()) && self.effective_port() == o.effective_port() && self.path.trim_matches('/') == o.path.trim_matches('/') && self.username == o.username
+    }
+    /// Without secrets, trusted keys, certificates or accepted plain HTTP (backups).
+    pub fn cleaned(&self) -> NetServer {
+        NetServer { password: String::new(), private_key: String::new(), host_key: String::new(), cert_pin: String::new(), http_accepted_host: String::new(), ..self.clone() }
+    }
+}
+
+// ---------- Secrets ----------
+
+const LOCKED_PREFIX: &str = "L1:";
+
+/// Encrypts a password or key for the disk: with the credentials key, and the lock's key while
+/// the app lock is on.
+pub fn encrypt_secret(plain: &str) -> Result<String, String> {
+    if plain.is_empty() {
+        return Ok(String::new());
+    }
+    let cred = keys::encrypt_secret(plain).map_err(|e| e.to_string())?;
+    if crate::data::lock::enabled() {
+        let Some(k) = crate::data::lock::key() else { return Err(t("FilesCtrl is locked. Unlock it to save passwords.").into()) };
+        return Ok(format!("{LOCKED_PREFIX}{}", keys::b64(&keys::seal(&k, cred.as_bytes()))));
+    }
+    Ok(cred)
+}
+
+/// The secret; None while it can't be opened (locked, or the key is gone).
+pub fn decrypt_secret(enc: &str) -> Option<String> {
+    if enc.is_empty() {
+        return Some(String::new());
+    }
+    let cred = match enc.strip_prefix(LOCKED_PREFIX) {
+        Some(body) => {
+            let k = crate::data::lock::key()?;
+            String::from_utf8(keys::open(&k, &keys::unb64(body)?)?).ok()?
+        }
+        None => enc.to_string(),
+    };
+    let p = keys::decrypt_secret(&cred);
+    if p.is_empty() { None } else { Some(p) }
+}
+
+// ---------- The store ----------
+
+#[derive(Default)]
+struct Store {
+    /// As on disk: secrets encrypted.
+    list: Vec<NetServer>,
+    loaded: bool,
+    /// The sealed list can't be opened: shown as such, never written over.
+    unreadable: bool,
+}
+
+static STORE: Mutex<Store> = Mutex::new(Store { list: vec![], loaded: false, unreadable: false });
+
+fn path() -> std::path::PathBuf {
+    paths::files_dir().join("servers.json")
+}
+
+#[derive(Serialize, Deserialize, Default)]
+struct Disk {
+    list: Vec<NetServer>,
+}
+
+fn ensure(s: &mut Store) {
+    if s.loaded {
+        return;
+    }
+    s.loaded = true;
+    let Ok(text) = std::fs::read_to_string(path()) else { return };
+    match sealed::open(text.trim()) {
+        Some(plain) => s.list = serde_json::from_str::<Disk>(&plain).map(|d| d.list).unwrap_or_default(),
+        None => s.unreadable = true,
+    }
+}
+
+fn persist(s: &Store) -> Result<(), String> {
+    if s.unreadable {
+        return Err(t("Your saved servers can't be opened right now, so nothing can be saved next to them. Go to Places and tap Try again first.").into());
+    }
+    let json = serde_json::to_string(&Disk { list: s.list.clone() }).unwrap_or_default();
+    paths::write_atomic(&path(), sealed::seal(&json).as_bytes()).map_err(|e| e.to_string())
+}
+
+fn opened(s: &NetServer) -> NetServer {
+    NetServer { password: decrypt_secret(&s.password).unwrap_or_default(), private_key: decrypt_secret(&s.private_key).unwrap_or_default(), ..s.clone() }
+}
+
+/// Every saved server, with secrets decrypted where they can be (empty while locked).
+pub fn all() -> Vec<NetServer> {
+    let mut s = STORE.lock().unwrap();
+    ensure(&mut s);
+    s.list.iter().map(opened).collect()
+}
+
+/// Without decrypting anything (lists, titles).
+pub fn all_plain() -> Vec<NetServer> {
+    let mut s = STORE.lock().unwrap();
+    ensure(&mut s);
+    s.list.iter().map(|x| x.cleaned_keep_trust()).collect()
+}
+
+impl NetServer {
+    fn cleaned_keep_trust(&self) -> NetServer {
+        NetServer { password: String::new(), private_key: String::new(), ..self.clone() }
+    }
+    /// A password or key is saved (whether or not it can be read now).
+    pub fn has_secret(&self) -> bool {
+        has_secret(&self.id)
+    }
+}
+
+pub fn has_secret(id: &str) -> bool {
+    let mut s = STORE.lock().unwrap();
+    ensure(&mut s);
+    s.list.iter().any(|x| x.id == id && (!x.password.is_empty() || !x.private_key.is_empty()))
+}
+
+pub fn get(id: &str) -> Option<NetServer> {
+    let mut s = STORE.lock().unwrap();
+    ensure(&mut s);
+    s.list.iter().find(|x| x.id == id).map(opened)
+}
+
+pub fn get_plain(id: &str) -> Option<NetServer> {
+    let mut s = STORE.lock().unwrap();
+    ensure(&mut s);
+    s.list.iter().find(|x| x.id == id).map(|x| x.cleaned_keep_trust())
+}
+
+pub fn unreadable() -> bool {
+    let mut s = STORE.lock().unwrap();
+    ensure(&mut s);
+    s.unreadable
+}
+
+/// Saves (adds or replaces) [server]; its secrets are encrypted here.
+pub fn save(server: &NetServer) -> Result<(), String> {
+    let password = encrypt_secret(&server.password)?;
+    let private_key = encrypt_secret(&server.private_key)?;
+    let disk = NetServer { password, private_key, ..server.clone() };
+    {
+        let mut s = STORE.lock().unwrap();
+        ensure(&mut s);
+        if s.unreadable {
+            return Err(t("Your saved servers can't be opened right now, so nothing can be saved next to them. Go to Places and tap Try again first.").into());
+        }
+        let old = s.list.iter().position(|x| x.id == server.id);
+        match old {
+            Some(i) => s.list[i] = disk,
+            None => s.list.push(disk),
+        }
+        persist(&s)?;
+    }
+    crate::fs::registry::server_changed(&server.id);
+    crate::events::send(crate::events::Event::Servers);
+    Ok(())
+}
+
+/// Changes only what [f] changes, keeping the saved secrets as they are (trusting a key, accepting HTTP).
+pub fn patch(id: &str, f: impl FnOnce(&mut NetServer)) -> Result<(), String> {
+    {
+        let mut s = STORE.lock().unwrap();
+        ensure(&mut s);
+        let Some(x) = s.list.iter_mut().find(|x| x.id == id) else { return Err(t("That server no longer exists").into()) };
+        let (pw, key) = (x.password.clone(), x.private_key.clone());
+        f(x);
+        x.password = pw;
+        x.private_key = key;
+        persist(&s)?;
+    }
+    crate::fs::registry::server_changed(id);
+    crate::events::send(crate::events::Event::Servers);
+    Ok(())
+}
+
+pub fn remove(id: &str) {
+    {
+        let mut s = STORE.lock().unwrap();
+        ensure(&mut s);
+        s.list.retain(|x| x.id != id);
+        // Servers that went through it connect directly again.
+        for x in s.list.iter_mut() {
+            if x.jump_id == id {
+                x.jump_id.clear();
+            }
+        }
+        let _ = persist(&s);
+    }
+    crate::fs::registry::server_changed(id);
+    crate::events::send(crate::events::Event::Servers);
+}
+
+/// Re-encrypts every secret for the lock's current state (after the app lock was turned on or off).
+/// [old_lock_key]: the key the secrets were sealed with before, if any.
+pub fn rewrap(old_lock_key: Option<[u8; 32]>) {
+    let mut s = STORE.lock().unwrap();
+    ensure(&mut s);
+    let unwrap = |enc: &str| -> String {
+        match enc.strip_prefix(LOCKED_PREFIX) {
+            Some(body) => old_lock_key.and_then(|k| keys::unb64(body).and_then(|d| keys::open(&k, &d))).and_then(|p| String::from_utf8(p).ok()).unwrap_or_default(),
+            None => enc.to_string(),
+        }
+    };
+    let wrap = |cred: String| -> String {
+        if cred.is_empty() {
+            return cred;
+        }
+        match (crate::data::lock::enabled(), crate::data::lock::key()) {
+            (true, Some(k)) => format!("{LOCKED_PREFIX}{}", keys::b64(&keys::seal(&k, cred.as_bytes()))),
+            _ => cred,
+        }
+    };
+    for x in s.list.iter_mut() {
+        x.password = wrap(unwrap(&x.password));
+        x.private_key = wrap(unwrap(&x.private_key));
+    }
+    let _ = persist(&s);
+}
+
+/// "Forgot PIN?": every saved password and key goes; the servers stay.
+pub fn forget_secrets() {
+    let mut s = STORE.lock().unwrap();
+    ensure(&mut s);
+    for x in s.list.iter_mut() {
+        x.password.clear();
+        x.private_key.clear();
+    }
+    let _ = persist(&s);
+}
+
+/// "Try again" on the unreadable card.
+pub fn retry() {
+    let mut s = STORE.lock().unwrap();
+    s.loaded = false;
+    s.unreadable = false;
+    s.list.clear();
+    ensure(&mut s);
+    drop(s);
+    crate::events::send(crate::events::Event::Servers);
+}
+
+/// "Start without them": what can't be opened is kept aside, not deleted.
+pub fn start_empty() {
+    let mut s = STORE.lock().unwrap();
+    let p = path();
+    if p.exists() {
+        let aside = p.with_file_name(format!("servers.unreadable-{}.json", paths::now_ms()));
+        let _ = std::fs::rename(&p, aside);
+    }
+    s.list.clear();
+    s.unreadable = false;
+    s.loaded = true;
+    drop(s);
+    crate::events::send(crate::events::Event::Servers);
+}
+
+/// Saved SFTP servers that may be a jump host for [for_id]: direct ones, with a confirmed host key.
+pub fn jump_candidates(for_id: &str) -> Vec<NetServer> {
+    all_plain().into_iter().filter(|s| s.type_ == Proto::Sftp && s.id != for_id && s.jump_id.is_empty() && !s.host_key.is_empty()).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn urls_and_json() {
+        let s = NetServer { type_: Proto::Smb, host: "nas".into(), path: "media".into(), ..Default::default() };
+        assert_eq!(s.url("/x/y"), "smb://nas/media/x/y");
+        let w = NetServer { type_: Proto::WebDav, host: "h".into(), secure: true, port: 8443, ..Default::default() };
+        assert_eq!(w.url("/"), "davs://h:8443/");
+        let j = serde_json::to_string(&w).unwrap();
+        assert!(j.contains("\"type\":\"WEBDAV\"") && j.contains("\"insecureTls\""));
+        let back: NetServer = serde_json::from_str(r#"{"id":"a","type":"SFTP","host":"x","jumpId":"b"}"#).unwrap();
+        assert_eq!(back.type_, Proto::Sftp);
+        assert!(back.smb_signing);
+        assert_eq!(back.timeout_sec, 10);
+    }
+}

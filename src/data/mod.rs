@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: GPL-3.0-only
+pub mod backup;
+pub mod bookmarks;
+pub mod defaults;
+pub mod keys;
+pub mod lock;
+pub mod paths;
+pub mod sealed;
+pub mod servers;
+pub mod settings;
+pub mod shortcuts;
+pub mod vaultpw;

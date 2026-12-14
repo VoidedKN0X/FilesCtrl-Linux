@@ -1,0 +1,87 @@
+/* Ctrl series look (VKNXWorks), from the Android app's Theme.kt. Colours come from theme-light.css / theme-dark.css. */
+/* Shapes: cards 22, hero 30, controls 14-16. */
+.card, list.boxed-list, .boxed-list { border-radius: 22px; }
+button:not(.circular):not(.flat):not(.pill):not(.chip):not(.key):not(.pkey) { border-radius: 14px; }
+entry, .entry { border-radius: 14px; }
+.dim-label, .caption-muted { color: var(--ctrl-muted); opacity: 1; }
+/* The floating tab bar: flat glass (92%) with a hairline border, no blur or shadow. */
+.ctrl-tabbar {
+  margin: 0 20px 14px 20px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--card-bg-color) 92%, transparent);
+  border: 1px solid var(--ctrl-border);
+  box-shadow: none;
+}
+.ctrl-tabbar viewswitcher button { border-radius: 999px; }
+.ctrl-tabbar viewswitcher button:checked { background: var(--accent-bg-color); color: var(--accent-fg-color); }
+.tab-content > viewport > clamp > box { margin-bottom: 96px; }
+
+/* Shared Ctrl pieces */
+.wordmark { font-weight: 600; font-size: 14px; color: var(--ctrl-muted); margin-left: 8px; }
+.tab-title { font-size: 26px; font-weight: 600; }
+.ctrl-label { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-weight: 700; font-size: 11px; letter-spacing: 1px; color: var(--ctrl-muted); }
+.mono { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-size: 12px; }
+.mono-strong { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-size: 12px; font-weight: 700; }
+.profile-button { min-width: 44px; min-height: 44px; padding: 0; border-radius: 14px; background: var(--card-bg-color); border: 1px solid var(--ctrl-border); }
+.profile-badge { min-width: 10px; min-height: 10px; border-radius: 4px; background: var(--accent-bg-color); margin: 2px; }
+.accent-button { background: var(--accent-bg-color); color: var(--accent-fg-color); min-height: 48px; font-weight: 600; border-radius: 999px; }
+.accent-button:disabled { background: var(--ctrl-raised); color: var(--ctrl-muted); }
+.outline-button { background: var(--card-bg-color); border: 1px solid var(--ctrl-border); min-height: 48px; font-weight: 600; }
+.pill-button { background: var(--accent-bg-color); color: var(--accent-fg-color); min-height: 40px; font-weight: 600; border-radius: 999px; padding: 0 16px; }
+.square-button { min-width: 44px; min-height: 44px; padding: 0; background: transparent; border: 1px solid var(--ctrl-border); }
+.square-button.small { min-width: 40px; min-height: 40px; border: none; color: var(--ctrl-muted); }
+.square-button:disabled { opacity: 0.4; }
+.message-tile { min-width: 72px; min-height: 72px; border-radius: 24px; background: var(--card-bg-color); border: 1px solid var(--ctrl-border); }
+.avatar-tile { border-radius: 22px; background: var(--accent-bg-color); color: var(--accent-fg-color); min-width: 68px; min-height: 68px; }
+.footer-badges { font-weight: 700; font-size: 0.75em; letter-spacing: 1.5px; color: var(--ctrl-muted); }
+.ctrl-card { background: var(--card-bg-color); border-radius: 22px; padding: 16px; }
+.ctrl-card.flush { padding: 0; }
+.field-note { color: var(--ctrl-muted); font-size: 0.85em; margin: 0 4px; }
+/* The app lock */
+.lock-badge { border-radius: 24px; background: var(--accent-bg-color); color: var(--accent-fg-color); min-width: 72px; min-height: 72px; }
+.brand { font-weight: 700; font-size: 0.75em; letter-spacing: 2px; color: var(--ctrl-muted); }
+.pin-dots { font-size: 28px; letter-spacing: 8px; }
+.pin-key { min-width: 72px; min-height: 56px; font-size: 22px; border-radius: 999px; }
+
+
+/* The photo grid */
+.media-grid, .media-grid > row { background: transparent; padding: 0; }
+.media-grid > row:hover, .media-grid > row:active { background: transparent; }
+.tile { background: var(--ctrl-raised); }
+.tile.selected { margin: 7px; border-radius: 12px; }
+.tile.selected picture { border-radius: 12px; }
+.tile-badge { color: #FFFFFF; font-size: 11px; -gtk-icon-shadow: 0 1px 2px rgba(0,0,0,0.6); text-shadow: 0 1px 2px rgba(0,0,0,0.6); }
+.tile-check { color: var(--accent-bg-color); background: #FFFFFF; border-radius: 999px; padding: 2px; }
+.day-heading { font-weight: 600; font-size: 15px; margin: 18px 16px 8px 16px; }
+.selection-bar { background: var(--card-bg-color); border: 1px solid var(--ctrl-border); border-radius: 22px; padding: 6px 8px; }
+.selection-count { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-weight: 700; font-size: 12px; }
+.fast-handle { background: alpha(var(--ctrl-muted), 0.7); border-radius: 4px; }
+.fast-handle.dragging { background: var(--accent-bg-color); }
+.fast-bubble { background: var(--accent-bg-color); color: var(--accent-fg-color); border-radius: 14px; padding: 10px 14px; font-weight: 600; }
+.memory-card { border-radius: 18px; background: var(--ctrl-raised); }
+.memory-label { color: #FFFFFF; font-weight: 700; font-size: 12px; letter-spacing: 1px; text-shadow: 0 1px 3px rgba(0,0,0,0.7); }
+.accent-text, .accent-text label { color: var(--accent-color); }
+.accent-icon { color: var(--accent-bg-color); }
+/* Albums */
+.collection-row { padding: 12px 6px; border-radius: 14px; }
+.album-cover, .album-cover .tile { border-radius: 18px; }
+.album-cover picture { border-radius: 18px; }
+.pin-badge { color: #FFFFFF; background: rgba(0,0,0,0.45); border-radius: 999px; padding: 5px; }
+.best-badge { color: #FFFFFF; background: alpha(var(--accent-bg-color), 0.85); padding: 2px 6px; font-weight: 700; font-size: 11px; }
+.dup-tile picture { border-radius: 10px; }
+.stat-tile { background: var(--card-bg-color); border-radius: 22px; padding: 14px 16px; }
+.stat-value { font-size: 22px; font-weight: 600; }
+levelbar.share-bar block.filled { background: var(--accent-bg-color); }
+levelbar.share-bar block.empty { background: var(--ctrl-raised); }
+levelbar.share-bar trough { min-height: 6px; }
+.largest-row { padding: 6px 16px; border-radius: 0; }
+.small-thumb { border-radius: 10px; }
+/* The viewer */
+.viewer { background: #000000; }
+.viewer-bar { background: rgba(0,0,0,0.45); padding: 8px 12px; }
+.on-dark, .on-dark label, .viewer-title { color: #FFFFFF; }
+.viewer-sub { color: rgba(255,255,255,0.7); }
+.viewer .square-button { border-color: rgba(255,255,255,0.18); }
+.viewer .square-button.accent-icon { color: var(--accent-bg-color); }
+.player-steps { background: rgba(0,0,0,0.45); border-radius: 16px; padding: 6px; }
+.speed-button { min-height: 44px; padding: 0 14px; font-weight: 600; }

@@ -1,0 +1,167 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! FilesCtrl for Linux phones: a file manager that opens your network shares (NFS, SMB, SFTP,
+//! FTP and WebDAV), archives and Cryptomator vaults, on GTK4/libadwaita.
+
+mod app;
+mod crypt;
+mod data;
+mod dbus;
+mod events;
+mod fs;
+mod i18n;
+mod ops;
+mod rt;
+mod theme;
+mod ui;
+mod viewer;
+
+use std::path::PathBuf;
+
+use adw::prelude::*;
+use gtk::{gio, glib};
+
+/// The app id; test runs (FILESCTRL_TEST=1) have their own, so they never talk to the real one.
+pub fn app_id() -> &'static str {
+    if test_mode() { "com.vknxworks.FilesCtrl.Test" } else { "com.vknxworks.FilesCtrl" }
+}
+
+pub fn test_mode() -> bool {
+    static T: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *T.get_or_init(|| std::env::var("FILESCTRL_TEST").map(|v| !v.is_empty() && v != "0").unwrap_or(false))
+}
+
+/// Debug output with FILESCTRL_DEBUG=1.
+pub fn debug(msg: &str) {
+    static D: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    if *D.get_or_init(|| std::env::var_os("FILESCTRL_DEBUG").is_some()) {
+        eprintln!("filesctrl: {msg}");
+    }
+}
+
+const HELP: &str = "Usage: filesctrl [FOLDER|FILE...] [options]
+
+  FOLDER           open a folder (a file: its folder, with the file shown)
+  --places         open the Places tab
+  --edit FILE      open FILE in FilesCtrl's text editor
+  --save-to FILE…  save copies of files into a folder you choose (\"Save to FilesCtrl\")
+  --save-text TEXT save a text as a .txt file into a folder you choose
+  --open LOCATION  open a saved place (a location key, as home-screen shortcuts use)
+";
+
+fn main() -> glib::ExitCode {
+    let _ = rt::rt();
+    gio::resources_register_include!("filesctrl.gresource").expect("bundled resources");
+    let app = adw::Application::builder().application_id(app_id()).flags(gio::ApplicationFlags::HANDLES_COMMAND_LINE | gio::ApplicationFlags::HANDLES_OPEN).build();
+    app.connect_startup(|app| {
+        app::set(app);
+        events::init();
+        let _ = gst::init();
+        if let Some(display) = gtk::gdk::Display::default() {
+            gtk::IconTheme::for_display(&display).add_resource_path("/com/vknxworks/FilesCtrl/icons");
+        }
+        let s = data::settings::load();
+        theme::init("/com/vknxworks/FilesCtrl", &s.theme);
+        theme::set_options(s.system_accent, s.reduce_transparency);
+        let quit = gio::SimpleAction::new("quit", None);
+        quit.connect_activate(|_, _| {
+            if let Some(a) = app::get() {
+                a.quit();
+            }
+        });
+        app.add_action(&quit);
+        app.set_accels_for_action("app.quit", &["<Ctrl>q"]);
+        // Notifications' buttons: open the transfers list.
+        let transfers = gio::SimpleAction::new("transfers", None);
+        transfers.connect_activate(|_, _| {
+            activate(&app::get().expect("app"), vec![ui::window::Pending::Transfers]);
+        });
+        app.add_action(&transfers);
+        dbus::register(app);
+    });
+    app.connect_shutdown(|_| {
+        fs::registry::close_all();
+    });
+    app.connect_open(|app, files, _| {
+        let paths: Vec<String> = files.iter().map(|f| f.uri().to_string()).collect();
+        activate(app, vec![ui::window::Pending::Open(paths)]);
+    });
+    app.connect_command_line(|app, cl| {
+        let args: Vec<String> = cl.arguments().iter().skip(1).map(|a| a.to_string_lossy().to_string()).collect();
+        let mut pending = vec![];
+        let mut opens: Vec<String> = vec![];
+        let mut save: Vec<PathBuf> = vec![];
+        let mut save_mode = false;
+        let mut i = 0;
+        while i < args.len() {
+            match args[i].as_str() {
+                "--help" | "-h" => {
+                    cl.print_literal(HELP);
+                    return glib::ExitCode::SUCCESS;
+                }
+                "--places" => pending.push(ui::window::Pending::Tab("places")),
+                "--files" => pending.push(ui::window::Pending::Tab("files")),
+                "--transfers" => pending.push(ui::window::Pending::Transfers),
+                "--edit" => {
+                    if let Some(a) = args.get(i + 1) {
+                        pending.push(ui::window::Pending::Edit(cl.create_file_for_arg(a).uri().to_string()));
+                        i += 1;
+                    }
+                }
+                "--open" => {
+                    if let Some(a) = args.get(i + 1) {
+                        pending.push(ui::window::Pending::Location(a.clone()));
+                        i += 1;
+                    }
+                }
+                "--save-text" => {
+                    if let Some(a) = args.get(i + 1) {
+                        pending.push(ui::window::Pending::SaveText(a.clone()));
+                        i += 1;
+                    }
+                }
+                "--save-to" => save_mode = true,
+                a if a.starts_with("--") => {}
+                a => {
+                    let f = cl.create_file_for_arg(a);
+                    if save_mode {
+                        if let Some(p) = f.path() {
+                            save.push(p);
+                        }
+                    } else {
+                        opens.push(f.uri().to_string());
+                    }
+                }
+            }
+            i += 1;
+        }
+        if save_mode {
+            pending.push(ui::window::Pending::SaveFiles(save));
+        }
+        if !opens.is_empty() {
+            pending.push(ui::window::Pending::Open(opens));
+        }
+        activate(app, pending);
+        glib::ExitCode::SUCCESS
+    });
+    let args: Vec<String> = std::env::args().collect();
+    app.run_with_args(&args)
+}
+
+pub fn activate(app: &adw::Application, pending: Vec<ui::window::Pending>) {
+    let w = match ui::window::Window::current() {
+        Some(w) => w,
+        None => {
+            let w = ui::window::Window::new(app);
+            for p in pending {
+                w.queue(p);
+            }
+            w.start();
+            w.present();
+            return;
+        }
+    };
+    w.present();
+    for p in pending {
+        w.open(p);
+    }
+}
