@@ -27,6 +27,10 @@ aes-gcm = "0.11"
 pbkdf2 = { version = "0.13", default-features = false, features = ["hmac"] }
 oo7 = { version = "0.7", default-features = false, features = ["tokio", "native_crypto"] }
 libc = "0.2"
+aes-siv = "0.8.0"
+scrypt = "0.12.0"
+aes-kw = "0.3.1"
+sevenz-rust2 = { version = "0.28.0", features = ["aes256"] }
 
 [build-dependencies]
 glib-build-tools = "0.22"
