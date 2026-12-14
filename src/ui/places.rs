@@ -92,7 +92,7 @@ fn ring(frac: f64, free: &str) -> gtk::Overlay {
     });
     // The glow: a copy of the ring at 55% (35% in light) under it, blurred 14 (glow.rs).
     let sg = shown.clone();
-    let glow = crate::ui::glow::Glow::new(&area, 14.0, move |cr, w, h| {
+    let glow = crate::ui::glow::Glow::new(&crate::ui::flat::Flat::new(&area), 14.0, move |cr, w, h| {
         let sweep = sg.get() * std::f64::consts::TAU;
         if sweep <= 0.0 {
             return;
