@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Save to FilesCtrl
+Name[nl]=Bewaren in FilesCtrl
+Name[fr]=Enregistrer dans FilesCtrl
+Name[de]=In FilesCtrl speichern
+Comment=Save a copy into any folder on your phone or a server
+Exec=filesctrl --save-to %F
+Icon=com.vknxworks.FilesCtrl
+Terminal=false
+NoDisplay=true
+Categories=Utility;GTK;
+MimeType=application/octet-stream;text/plain;
+X-Purism-FormFactor=Workstation;Mobile;

@@ -1,14 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The window (MainActivity.kt): navigation, toasts, the app lock and what other apps asked for.
+//! The window (MainActivity.kt, ShareActivity.kt, OpService.kt): navigation, toasts, the app lock,
+//! what other apps asked for, and operations that keep running with the window closed.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
 
 use adw::prelude::*;
-use gtk::glib;
+use gtk::{gio, glib};
 
-use crate::data::lock;
+use crate::data::{lock, servers, settings};
+use crate::events::{self, Event};
+use crate::fs::{Location, registry};
+use crate::i18n::{f, plural, t};
 
 /// Something to do once FilesCtrl is unlocked.
 #[derive(Clone, Debug)]
@@ -39,20 +43,102 @@ struct Inner {
     nav: adw::NavigationView,
     toasts: adw::ToastOverlay,
     pending: RefCell<Vec<Pending>>,
+    vault_timer: RefCell<Option<glib::SourceId>>,
 }
 
 thread_local! {
     static CURRENT: RefCell<Option<Window>> = const { RefCell::new(None) };
+    static HOLD: RefCell<Option<gio::ApplicationHoldGuard>> = const { RefCell::new(None) };
+    static INHIBIT: Cell<u32> = const { Cell::new(0) };
+    static WATCHING: Cell<bool> = const { Cell::new(false) };
+}
+
+/// While operations run, FilesCtrl stays alive with its window closed and the phone doesn't
+/// suspend; when the last one ends with the window closed or in the background, a notification
+/// says how it went.
+fn watch_operations() {
+    if WATCHING.with(|w| w.replace(true)) {
+        return;
+    }
+    events::on_global(Event::TaskStarted, |_| update_hold());
+    events::on_global(Event::TaskFinished(0), |e| {
+        update_hold();
+        let Event::TaskFinished(id) = e else { return };
+        let Some(app) = crate::app::get() else { return };
+        let active = Window::current().map(|w| w.0.win.is_active()).unwrap_or(false);
+        let Some(v) = crate::ops::result(*id) else { return };
+        if active {
+            // With the app open: say only when something went wrong.
+            if let Some(w) = Window::current() {
+                match v.state {
+                    crate::ops::State::Failed => w.toast(&f("{what} failed: {error}", &[("what", &v.title), ("error", &v.error.clone().unwrap_or_default())])),
+                    crate::ops::State::Done if !v.warnings.is_empty() => w.toast(&f("{what}: {n} skipped ({first})", &[("what", &v.title), ("n", &v.warnings.len()), ("first", &v.warnings[0])])),
+                    _ => {}
+                }
+            }
+            if crate::ops::running() == 0 {
+                app.withdraw_notification("ops");
+            }
+            return;
+        }
+        let n = gio::Notification::new(t("File operation finished"));
+        let body = match v.state {
+            crate::ops::State::Failed => f("{what} failed: {error}", &[("what", &v.title), ("error", &v.error.clone().unwrap_or_default())]),
+            crate::ops::State::Cancelled => format!("{} · {}", v.title, t("Cancelled")),
+            _ => format!("{} · {}", v.title, v.detail),
+        };
+        n.set_body(Some(&body));
+        n.set_default_action("app.transfers");
+        app.send_notification(Some("ops"), &n);
+    });
+}
+
+fn update_hold() {
+    let Some(app) = crate::app::get() else { return };
+    let running = crate::ops::running();
+    HOLD.with(|h| {
+        let mut h = h.borrow_mut();
+        if running > 0 && h.is_none() {
+            *h = Some(app.hold());
+        } else if running == 0 {
+            h.take();
+        }
+    });
+    INHIBIT.with(|c| {
+        if running > 0 && c.get() == 0 {
+            let win = Window::current().map(|w| w.0.win.clone());
+            let cookie = app.inhibit(win.as_ref(), gtk::ApplicationInhibitFlags::SUSPEND, Some(t("File operation in progress")));
+            c.set(cookie);
+        } else if running == 0 && c.get() != 0 {
+            app.uninhibit(c.replace(0));
+        }
+    });
+}
+
+/// The window closed (or went to the background) with operations still running.
+fn note_running() {
+    let n = crate::ops::running();
+    if n == 0 {
+        return;
+    }
+    let Some(app) = crate::app::get() else { return };
+    let note = gio::Notification::new(t("File operation in progress"));
+    note.set_body(Some(&plural(n as i64, "{n} operation running", "{n} operations running", &[])));
+    note.set_default_action("app.transfers");
+    app.send_notification(Some("ops"), &note);
 }
 
 impl Window {
     pub fn new(app: &adw::Application) -> Self {
+        watch_operations();
         let nav = adw::NavigationView::new();
         let toasts = adw::ToastOverlay::new();
         toasts.set_child(Some(&nav));
         let win = adw::ApplicationWindow::builder().application(app).title("FilesCtrl").default_width(400).default_height(800).width_request(360).height_request(294).content(&toasts).build();
         win.connect_close_request(|_| {
             lock::left_app();
+            crate::ui::tabs::save_now();
+            note_running();
             CURRENT.with(|c| c.replace(None));
             glib::Propagation::Proceed
         });
@@ -60,11 +146,29 @@ impl Window {
             let Some(me) = Window::current() else { return };
             if !w.is_active() {
                 lock::left_app();
-            } else if lock::needs_unlock() {
-                me.show_lock();
+                me.start_vault_timer();
+            } else {
+                if let Some(id) = me.0.vault_timer.borrow_mut().take() {
+                    id.remove();
+                }
+                if lock::needs_unlock() {
+                    me.show_lock();
+                }
             }
         });
-        let this = Self(Rc::new(Inner { win, nav, toasts, pending: RefCell::new(vec![]) }));
+        // Back with the keyboard or the phone's back gesture: the browser goes back first.
+        let keys = gtk::EventControllerKey::new();
+        let nv = nav.clone();
+        keys.connect_key_pressed(move |_, key, _, state| {
+            let back = key == gtk::gdk::Key::Back || (key == gtk::gdk::Key::Left && state.contains(gtk::gdk::ModifierType::ALT_MASK));
+            if back && nv.visible_page().and_then(|p| p.tag()).as_deref() == Some("home") && crate::ui::home::current_tab().as_deref() == Some("files") {
+                crate::ui::tabs::back();
+                return glib::Propagation::Stop;
+            }
+            glib::Propagation::Proceed
+        });
+        win.add_controller(keys);
+        let this = Self(Rc::new(Inner { win, nav, toasts, pending: RefCell::new(vec![]), vault_timer: RefCell::new(None) }));
         CURRENT.with(|c| c.replace(Some(this.clone())));
         this
     }
@@ -89,6 +193,31 @@ impl Window {
         toast.set_timeout(4);
         self.0.toasts.add_toast(toast);
     }
+    /// Back to the tabs, showing [name] ("files" or "places").
+    pub fn select_tab(&self, name: &str) {
+        if let Some(h) = self.0.nav.find_page("home") {
+            self.0.nav.pop_to_page(&h);
+        }
+        crate::ui::home::select_tab(name);
+    }
+
+    /// Unlocked vaults lock after FilesCtrl has been in the background this long.
+    fn start_vault_timer(&self) {
+        if registry::unlocked_vaults().is_empty() {
+            return;
+        }
+        let secs = settings::load().vault_lock_seconds.max(0) as u64;
+        let w = self.clone();
+        let id = glib::timeout_add_local_once(std::time::Duration::from_secs(secs.max(1)), move || {
+            w.0.vault_timer.replace(None);
+            registry::lock_vaults(&crate::ops::in_use());
+            crate::viewer::thumbs::clear();
+            events::emit(&Event::Vaults);
+        });
+        if let Some(old) = self.0.vault_timer.replace(Some(id)) {
+            old.remove();
+        }
+    }
 
     pub fn start(&self) {
         if lock::needs_unlock() {
@@ -110,15 +239,27 @@ impl Window {
             return;
         }
         lock::lock();
+        // Every connection no running operation needs closes, vaults lock, previews are forgotten.
+        registry::close_unneeded(&crate::ops::in_use());
+        crate::viewer::thumbs::clear();
+        std::thread::spawn(crate::ui::settings::sync_gtk_bookmarks);
+        events::emit(&Event::Lock);
+        events::emit(&Event::Vaults);
         let mut dialog = self.0.win.visible_dialog();
         while let Some(d) = dialog {
             d.force_close();
             dialog = self.0.win.visible_dialog();
         }
+        // Pages that showed files (viewers, editors) go.
+        if let Some(h) = self.0.nav.find_page("home") {
+            self.0.nav.pop_to_page(&h);
+        }
         crate::ui::lock::lock_screen(self);
     }
 
     pub fn unlocked(&self) {
+        std::thread::spawn(crate::ui::settings::sync_gtk_bookmarks);
+        events::emit(&Event::Lock);
         self.run_pending();
     }
 
@@ -135,6 +276,109 @@ impl Window {
         if lock::enabled() && lock::is_locked() {
             return;
         }
-        let _list = std::mem::take(&mut *self.0.pending.borrow_mut());
+        let list = std::mem::take(&mut *self.0.pending.borrow_mut());
+        for p in list {
+            match p {
+                Pending::Tab(t) => self.select_tab(t),
+                Pending::Transfers => crate::ui::transfers::open(self),
+                Pending::Open(uris) => {
+                    for u in uris {
+                        self.open_uri(&u, false);
+                    }
+                }
+                Pending::ShowItems(uris) => {
+                    for u in uris {
+                        self.open_uri(&u, true);
+                    }
+                }
+                Pending::Properties(uris) => {
+                    if let Some((loc, _)) = uris.first().and_then(|u| location_for_uri(u)) {
+                        let w = self.clone();
+                        crate::rt::spawn_local(async move {
+                            let l2 = loc.clone();
+                            let e = crate::rt::thread(move || registry::get(&l2.vfs).and_then(|v| v.stat(&l2.path))).await;
+                            if let Ok(e) = e {
+                                crate::ui::dialogs::properties(&w, e, Rc::new(|| {}));
+                            }
+                        });
+                    }
+                }
+                Pending::Location(key) => match Location::from_key(&key) {
+                    Some(l) if l.server_id().map(|id| servers::get_plain(id).is_none()).unwrap_or(false) => self.toast(t("This network location was removed from FilesCtrl")),
+                    Some(l) => {
+                        self.select_tab("files");
+                        crate::ui::tabs::open_location(l);
+                    }
+                    None => {}
+                },
+                Pending::Edit(uri) => crate::viewer::editor::open_uri(self, &uri),
+                Pending::SaveFiles(paths) => self.save_to(paths.into_iter().map(crate::ops::Incoming::File).collect()),
+                Pending::SaveText(text) => {
+                    let stamp = glib::DateTime::now_local().ok().and_then(|d| d.format("%Y-%m-%d %H.%M.%S").ok()).map(|s| s.to_string()).unwrap_or_default();
+                    let name = format!("{}.txt", f("Shared text {date}", &[("date", &stamp)]));
+                    self.save_to(vec![crate::ops::Incoming::Text(name, text)]);
+                }
+            }
+        }
     }
+
+    /// Shows a folder, or a file in its folder ([select]: highlighted).
+    fn open_uri(&self, uri: &str, select: bool) {
+        let Some((loc, is_dir)) = location_for_uri(uri) else {
+            self.toast(t("FilesCtrl can't open this file"));
+            return;
+        };
+        self.select_tab("files");
+        if is_dir && !select {
+            crate::ui::tabs::open_location(loc);
+        } else {
+            crate::ui::tabs::show_items(loc.parent(), vec![loc.path.clone()]);
+        }
+    }
+
+    /// "Save to FilesCtrl": choose a folder (the last one used first), then save in the background.
+    fn save_to(&self, items: Vec<crate::ops::Incoming>) {
+        if items.is_empty() {
+            self.toast(t("Nothing to save was shared"));
+            return;
+        }
+        let start = Location::from_key(&settings::last_save_to());
+        let n = items.len() as i64;
+        let title = plural(n, "{n} item to save", "{n} items to save", &[]);
+        let w = self.clone();
+        crate::ui::picker::pick_folder(self, &title, t("Save here"), start, true, Rc::new(move |dest: Location| {
+            let key = dest.key();
+            std::thread::spawn(move || settings::set_last_save_to(&key));
+            crate::ops::save_incoming(items.clone(), dest.clone());
+            w.toast(&plural(n, "Saving {n} item to {place}", "Saving {n} items to {place}", &[("place", &crate::ui::picker::place_label(&dest))]));
+        }));
+    }
+}
+
+/// Where a URI another app handed over is: a local path, a saved server's file, or a gvfs mount.
+pub fn location_for_uri(uri: &str) -> Option<(Location, bool)> {
+    let file = gio::File::for_uri(uri);
+    if let Some(p) = file.path() {
+        let p = p.to_string_lossy().to_string();
+        let is_dir = std::fs::metadata(&p).map(|m| m.is_dir()).unwrap_or(false);
+        return Some((Location::local(p), is_dir));
+    }
+    let uri = file.uri().to_string();
+    // A saved server whose address is the start of this URI.
+    for s in servers::all_plain() {
+        let base = s.url("/");
+        let base = base.trim_end_matches('/');
+        if let Some(rest) = uri.strip_prefix(base) {
+            if rest.is_empty() || rest.starts_with('/') {
+                let path = glib::Uri::unescape_string(if rest.is_empty() { "/" } else { rest }, None::<&str>).map(|s| s.to_string()).unwrap_or_else(|| rest.to_string());
+                return Some((Location::new(registry::net_id(&s.id), path), true));
+            }
+        }
+    }
+    let mount = file.find_enclosing_mount(gio::Cancellable::NONE).ok()?;
+    let root = mount.root().uri().to_string();
+    let rest = uri.strip_prefix(root.trim_end_matches('/')).unwrap_or("/");
+    let path = glib::Uri::unescape_string(if rest.is_empty() { "/" } else { rest }, None::<&str>).map(|s| s.to_string()).unwrap_or_else(|| "/".into());
+    let is_dir = file.query_file_type(gio::FileQueryInfoFlags::NONE, gio::Cancellable::NONE) == gio::FileType::Directory;
+    Some((Location::new(format!("{}{}", registry::GIO, root), path), is_dir))
 }

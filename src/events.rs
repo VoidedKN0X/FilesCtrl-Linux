@@ -107,3 +107,16 @@ pub fn emit(e: &Event) {
         *cur = kept;
     });
 }
+
+/// [f] runs on every event like [e] for the app's whole life (main thread).
+pub fn on_global(e: Event, f: impl Fn(&Event) + 'static) {
+    LISTENERS.with(|l| {
+        l.borrow_mut().push((
+            e.kind(),
+            Box::new(move |ev| {
+                f(ev);
+                true
+            }),
+        ))
+    });
+}

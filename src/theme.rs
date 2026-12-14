@@ -46,9 +46,14 @@ pub fn init(resource_prefix: &str, choice: &str) {
     let sm = adw::StyleManager::default();
     sm.connect_dark_notify(|sm| load_palette(sm.is_dark()));
     if let Some(display) = gtk::gdk::Display::default() {
-        let rules = gtk::CssProvider::new();
-        rules.load_from_resource(&format!("{resource_prefix}/style.css"));
-        gtk::style_context_add_provider_for_display(&display, &rules, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
+        for file in ["style.css", "ops.css"] {
+            if gtk::gio::resources_lookup_data(&format!("{resource_prefix}/{file}"), gtk::gio::ResourceLookupFlags::NONE).is_err() {
+                continue;
+            }
+            let rules = gtk::CssProvider::new();
+            rules.load_from_resource(&format!("{resource_prefix}/{file}"));
+            gtk::style_context_add_provider_for_display(&display, &rules, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
+        }
     }
     apply(choice);
 }

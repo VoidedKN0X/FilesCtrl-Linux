@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=FilesCtrl Text Editor
+Name[nl]=FilesCtrl Teksteditor
+Name[fr]=Éditeur de texte FilesCtrl
+Name[de]=FilesCtrl Texteditor
+Comment=Edit config files and notes
+Exec=filesctrl --edit %f
+Icon=com.vknxworks.FilesCtrl
+Terminal=false
+NoDisplay=true
+Categories=Utility;TextEditor;GTK;
+MimeType=text/plain;text/markdown;text/x-python;text/x-shellscript;text/css;text/csv;application/json;application/ld+json;application/xml;application/xhtml+xml;application/rss+xml;application/atom+xml;application/javascript;application/x-javascript;application/ecmascript;application/typescript;application/x-sh;application/x-shellscript;application/x-csh;application/x-yaml;application/yaml;application/toml;application/x-toml;application/sql;application/x-sql;application/x-subrip;application/x-wine-extension-ini;application/x-desktop;application/x-properties;application/x-httpd-php;application/x-php;application/x-perl;application/x-ruby;application/x-python;application/x-tex;application/x-latex;application/x-bat;application/x-msdos-program;application/x-ndjson;application/x-empty;application/x-pem-file;application/x-x509-ca-cert;application/pgp-keys;application/x-mpegurl;audio/x-mpegurl;application/vnd.apple.mpegurl;application/x-cue;
+X-Purism-FormFactor=Workstation;Mobile;

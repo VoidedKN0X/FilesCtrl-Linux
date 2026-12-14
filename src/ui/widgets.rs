@@ -257,3 +257,166 @@ pub fn pill_button(text: &str, on: impl Fn() + 'static) -> gtk::Button {
     b
 }
 
+
+// ---------- FilesCtrl additions ----------
+
+/// One entry of a pop-up menu (CtrlDropdownMenuItem): icon, label, red when [danger].
+pub struct MenuItem {
+    pub icon: &'static str,
+    pub label: String,
+    pub danger: bool,
+    pub enabled: bool,
+    pub on: Rc<dyn Fn()>,
+}
+
+pub fn item(icon: &'static str, label: &str, on: impl Fn() + 'static) -> MenuItem {
+    MenuItem { icon, label: label.to_string(), danger: false, enabled: true, on: Rc::new(on) }
+}
+
+pub fn danger_item(icon: &'static str, label: &str, on: impl Fn() + 'static) -> MenuItem {
+    MenuItem { icon, label: label.to_string(), danger: true, enabled: true, on: Rc::new(on) }
+}
+
+/// A pop-up menu under [anchor] with [items] (None draws a separator).
+pub fn popup_menu(anchor: &impl IsA<gtk::Widget>, items: Vec<Option<MenuItem>>) {
+    let pop = gtk::Popover::builder().has_arrow(false).css_classes(["ctrl-menu"]).build();
+    let b = vbox(0);
+    for it in items {
+        let Some(it) = it else {
+            b.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+            continue;
+        };
+        let row = hbox(14);
+        row.append(&icon(it.icon, 18, &[]));
+        row.append(&gtk::Label::builder().label(&it.label).xalign(0.0).hexpand(true).build());
+        let btn = gtk::Button::builder().child(&row).css_classes(["flat", "menu-entry"]).sensitive(it.enabled).build();
+        if it.danger {
+            btn.add_css_class("danger");
+        }
+        let (p, on) = (pop.clone(), it.on.clone());
+        btn.connect_clicked(move |_| {
+            p.popdown();
+            let on = on.clone();
+            glib::idle_add_local_once(move || on());
+        });
+        b.append(&btn);
+    }
+    let sc = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).max_content_height(520).child(&b).build();
+    pop.set_child(Some(&sc));
+    pop.set_parent(anchor);
+    pop.connect_closed(|p| {
+        let p = p.clone();
+        glib::idle_add_local_once(move || p.unparent());
+    });
+    pop.popup();
+}
+
+/// A dialog asking for a name ([NameDialog]): checks it as it's typed.
+pub fn name_dialog(parent: &impl IsA<gtk::Widget>, title: &str, initial: &str, confirm_label: &str, on: impl Fn(String) + 'static) {
+    let d = adw::AlertDialog::new(Some(title), None);
+    let entry = gtk::Entry::builder().text(initial).activates_default(true).build();
+    let err = label("", &["error", "caption"]);
+    err.set_visible(false);
+    let b = vbox(6);
+    b.append(&entry);
+    b.append(&err);
+    d.set_extra_child(Some(&b));
+    d.add_responses(&[("cancel", t("Cancel")), ("ok", confirm_label)]);
+    d.set_response_appearance("ok", adw::ResponseAppearance::Suggested);
+    d.set_default_response(Some("ok"));
+    d.set_close_response("cancel");
+    let check = {
+        let (d, err) = (d.clone(), err.clone());
+        move |s: &str| {
+            let problem = crate::fs::paths::valid_name(s);
+            err.set_label(problem.unwrap_or(""));
+            err.set_visible(problem.is_some() && !s.is_empty());
+            d.set_response_enabled("ok", problem.is_none());
+        }
+    };
+    check(initial);
+    entry.connect_changed(move |e| check(&e.text()));
+    let e2 = entry.clone();
+    d.connect_response(None, move |_, r| {
+        if r == "ok" {
+            let s = e2.text().to_string();
+            if crate::fs::paths::valid_name(&s).is_none() {
+                on(s);
+            }
+        }
+    });
+    d.present(Some(parent));
+    // Select the name without its extension, like Android.
+    let dot = initial.rfind('.').filter(|i| *i > 0).unwrap_or(initial.len());
+    let e3 = entry.clone();
+    glib::idle_add_local_once(move || {
+        e3.grab_focus();
+        e3.select_region(0, initial_chars(&e3.text(), dot));
+    });
+}
+
+fn initial_chars(s: &str, byte: usize) -> i32 {
+    s[..byte.min(s.len())].chars().count() as i32
+}
+
+/// An information dialog with one button.
+pub fn info(parent: &impl IsA<gtk::Widget>, title: &str, body: &str) {
+    let d = adw::AlertDialog::new(Some(title), Some(body));
+    d.add_response("ok", t("OK"));
+    d.present(Some(parent));
+}
+
+/// A password entry with a show/hide button.
+pub fn password_entry(placeholder: &str) -> gtk::PasswordEntry {
+    gtk::PasswordEntry::builder().show_peek_icon(true).placeholder_text(placeholder).activates_default(true).build()
+}
+
+/// A labelled text field (CtrlTextField): a caption above an entry, an optional hint below.
+pub fn field(caption: &str, entry: &impl IsA<gtk::Widget>, hint: Option<&str>) -> gtk::Box {
+    let b = vbox(4);
+    b.append(&label(caption, &["field-caption"]));
+    b.append(entry);
+    if let Some(h) = hint {
+        b.append(&label(h, &["field-note"]));
+    }
+    b
+}
+
+/// A bottom sheet (adw::Dialog) with a header bar and [child], [title] on top.
+pub fn sheet(parent: &impl IsA<gtk::Widget>, title: &str, child: &impl IsA<gtk::Widget>) -> adw::Dialog {
+    let d = adw::Dialog::builder().content_width(520).title(title).build();
+    let tv = adw::ToolbarView::new();
+    tv.add_top_bar(&adw::HeaderBar::new());
+    let sc = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).max_content_height(640).child(child).build();
+    tv.set_content(Some(&sc));
+    d.set_child(Some(&tv));
+    d.present(Some(parent));
+    d
+}
+
+/// The section header in lists (SectionHeader): a mono label and an optional trailing text.
+pub fn section_header(text: &str, trailing: Option<&str>) -> gtk::Box {
+    let b = hbox(8);
+    b.add_css_class("section-header");
+    let l = ctrl_label(text);
+    l.set_hexpand(true);
+    b.append(&l);
+    if let Some(tr) = trailing {
+        b.append(&gtk::Label::builder().label(tr).css_classes(["mono", "dim-label"]).build());
+    }
+    b
+}
+
+/// A thin progress line (CtrlProgress).
+pub fn progress_line(frac: f64) -> gtk::LevelBar {
+    let lb = gtk::LevelBar::builder().min_value(0.0).max_value(1.0).value(frac.clamp(0.0, 1.0)).css_classes(["share-bar"]).build();
+    lb.remove_offset_value(Some(gtk::LEVEL_BAR_OFFSET_LOW));
+    lb.remove_offset_value(Some(gtk::LEVEL_BAR_OFFSET_HIGH));
+    lb.remove_offset_value(Some(gtk::LEVEL_BAR_OFFSET_FULL));
+    lb
+}
+
+/// Copies [text] to the clipboard.
+pub fn copy_text(w: &impl IsA<gtk::Widget>, text: &str) {
+    w.as_ref().clipboard().set_text(text);
+}

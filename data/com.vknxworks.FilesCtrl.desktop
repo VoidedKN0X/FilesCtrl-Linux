@@ -1,0 +1,35 @@
+[Desktop Entry]
+Type=Application
+Name=FilesCtrl
+GenericName=Files
+GenericName[nl]=Bestanden
+GenericName[fr]=Fichiers
+GenericName[de]=Dateien
+Comment=File manager that opens your network shares: NFS, SMB, SFTP, FTP and WebDAV
+Comment[nl]=Bestandsbeheer dat je netwerkshares opent: NFS, SMB, SFTP, FTP en WebDAV
+Comment[fr]=Gestionnaire de fichiers qui ouvre vos partages réseau : NFS, SMB, SFTP, FTP et WebDAV
+Comment[de]=Dateimanager, der deine Netzwerkfreigaben öffnet: NFS, SMB, SFTP, FTP und WebDAV
+Exec=filesctrl %U
+Icon=com.vknxworks.FilesCtrl
+Terminal=false
+Categories=System;FileTools;FileManager;Utility;GTK;
+Keywords=Files;Folders;File Manager;Network;NFS;SMB;Samba;SFTP;FTP;WebDAV;Nextcloud;Archive;Zip;Cryptomator;
+MimeType=inode/directory;
+StartupNotify=true
+DBusActivatable=false
+X-Purism-FormFactor=Workstation;Mobile;
+Actions=places;transfers;
+
+[Desktop Action places]
+Name=Places
+Name[nl]=Plaatsen
+Name[fr]=Emplacements
+Name[de]=Orte
+Exec=filesctrl --places
+
+[Desktop Action transfers]
+Name=Transfers
+Name[nl]=Overdrachten
+Name[fr]=Transferts
+Name[de]=Übertragungen
+Exec=filesctrl --transfers

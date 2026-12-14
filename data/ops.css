@@ -1,0 +1,10 @@
+/* Transfers, sync, analyser, batch rename and checksums. */
+.bar-row { padding: 10px 4px; border-top: 1px solid var(--ctrl-border); }
+.bar-list > .bar-row:first-child { border-top: none; }
+.plan-group { padding: 8px 4px; border-radius: 14px; }
+.chip-toggle { border-radius: 999px; padding: 4px 14px; font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-weight: 700; font-size: 11px; letter-spacing: 1px; background: var(--card-bg-color); border: 1px solid var(--ctrl-border); }
+.chip-toggle:checked { background: var(--accent-bg-color); color: var(--accent-fg-color); border-color: transparent; }
+.hash-row { padding: 6px 4px; border-radius: 12px; }
+.hash-row.matched { background: alpha(var(--accent-bg-color), 0.14); }
+.task-progress trough, .task-progress progress { min-height: 6px; border-radius: 3px; }
+.task-progress progress { background: var(--accent-bg-color); }

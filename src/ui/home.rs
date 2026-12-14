@@ -1,10 +1,88 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The tabs: Files and Places (placeholder while the browser is built).
+//! The two tabs on the floating glass tab bar (MainActivity.kt): Files (the browser's panes and
+//! tabs) and Places. The profile picture at the top right opens You (Settings and About).
+
+use std::rc::Rc;
 
 use adw::prelude::*;
 
+use crate::i18n::t;
 use crate::ui::window::Window;
 
-pub fn page(_win: &Window) -> adw::NavigationPage {
-    adw::NavigationPage::builder().title("FilesCtrl").tag("home").child(&gtk::Label::new(Some("FilesCtrl"))).build()
+thread_local! {
+    static STACK: std::cell::RefCell<Option<adw::ViewStack>> = const { std::cell::RefCell::new(None) };
+}
+
+/// The profile picture (ProfileButton): a person on a square tile, with the accent badge while the
+/// app lock is on.
+pub fn profile_button(win: &Window) -> gtk::Widget {
+    let b = gtk::Button::builder().icon_name("avatar-default-symbolic").css_classes(["profile-button"]).tooltip_text(t("You")).valign(gtk::Align::Center).build();
+    let w = win.clone();
+    b.connect_clicked(move |_| w.push(&crate::ui::you::page(&w)));
+    let o = gtk::Overlay::new();
+    o.set_child(Some(&b));
+    let badge = gtk::Box::builder().css_classes(["profile-badge"]).halign(gtk::Align::End).valign(gtk::Align::Start).can_target(false).visible(crate::data::lock::enabled()).build();
+    o.add_overlay(&badge);
+    let bd = badge.clone();
+    crate::events::on(crate::events::Event::Lock, &o, move |_| bd.set_visible(crate::data::lock::enabled()));
+    o.set_valign(gtk::Align::Center);
+    o.upcast()
+}
+
+pub fn select_tab(name: &str) {
+    STACK.with(|s| {
+        if let Some(st) = s.borrow().as_ref() {
+            st.set_visible_child_name(name);
+        }
+    });
+}
+
+pub fn current_tab() -> Option<String> {
+    STACK.with(|s| s.borrow().as_ref().and_then(|st| st.visible_child_name()).map(|n| n.to_string()))
+}
+
+pub fn page(win: &Window) -> adw::NavigationPage {
+    let stack = adw::ViewStack::new();
+    let files = crate::ui::tabs::files_view(win);
+    stack.add_titled_with_icon(&files, Some("files"), t("Files"), "folder-symbolic");
+    let places = crate::ui::places::view(win);
+    stack.add_titled_with_icon(&places, Some("places"), t("Places"), "drive-harddisk-symbolic");
+    let switcher = adw::ViewSwitcher::builder().stack(&stack).policy(adw::ViewSwitcherPolicy::Narrow).build();
+    let bar = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    bar.add_css_class("ctrl-tabbar");
+    bar.set_halign(gtk::Align::Center);
+    bar.set_valign(gtk::Align::End);
+    bar.append(&switcher);
+    let overlay = gtk::Overlay::new();
+    overlay.set_child(Some(&stack));
+    overlay.add_overlay(&bar);
+    // Wide windows (landscape, tablets): two panes when dual pane is on.
+    let wide = adw::Breakpoint::new(adw::BreakpointCondition::new_length(adw::BreakpointConditionLengthType::MinWidth, 600.0, adw::LengthUnit::Sp));
+    wide.connect_apply(|_| crate::ui::tabs::set_wide(true));
+    wide.connect_unapply(|_| crate::ui::tabs::set_wide(false));
+    win.widget().add_breakpoint(wide);
+    STACK.with(|s| s.replace(Some(stack.clone())));
+    // Places shows the current state whenever it's opened.
+    stack.connect_visible_child_name_notify(|s| {
+        if s.visible_child_name().as_deref() == Some("places") {
+            crate::ui::places::refresh();
+        }
+    });
+    // For checking screens on a device: FILESCTRL_TAB=places, FILESCTRL_PAGE=you|settings|…
+    if let Ok(tab) = std::env::var("FILESCTRL_TAB") {
+        stack.set_visible_child_name(&tab);
+    }
+    if let Ok(p) = std::env::var("FILESCTRL_PAGE") {
+        unsafe { std::env::remove_var("FILESCTRL_PAGE") };
+        let w = win.clone();
+        gtk::glib::timeout_add_local(std::time::Duration::from_millis(1200), move || {
+            if crate::data::lock::enabled() && crate::data::lock::is_locked() {
+                return gtk::glib::ControlFlow::Continue;
+            }
+            crate::ui::you::open_named(&w, &p);
+            gtk::glib::ControlFlow::Break
+        });
+    }
+    let _: Option<Rc<()>> = None;
+    adw::NavigationPage::builder().title("FilesCtrl").tag("home").child(&overlay).build()
 }

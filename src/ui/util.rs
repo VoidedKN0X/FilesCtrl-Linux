@@ -120,3 +120,51 @@ pub fn size(bytes: u64) -> String {
 pub fn today_iso() -> String {
     glib::DateTime::now_local().ok().and_then(|d| d.format("%Y-%m-%d").ok()).map(|s| s.to_string()).unwrap_or_default()
 }
+
+/// A file's date in lists (Fmt.date): the time for today, the year only when it's long ago.
+pub fn short_date(ms: i64) -> String {
+    let Some(d) = local(ms) else { return String::new() };
+    if ms <= 0 {
+        return String::new();
+    }
+    let now = crate::data::paths::now_ms();
+    let (y, m, day) = (d.year(), d.month() as u32, d.day_of_month());
+    let date = match lang() {
+        "de" => format!("{day}. {}", month(m, true)),
+        "en" => format!("{} {day}", month(m, true)),
+        _ => format!("{day} {}", month(m, true)),
+    };
+    if now - ms < 86_400_000 && now >= ms {
+        return format!("{:02}:{:02}", d.hour(), d.minute());
+    }
+    if now - ms > 182 * 86_400_000 {
+        return match lang() {
+            "en" => format!("{date}, {y}"),
+            _ => format!("{date} {y}"),
+        };
+    }
+    date
+}
+
+/// "drwxr-xr-x".
+pub fn perms(mode: u32) -> String {
+    let ty = match mode & 0o170000 {
+        0o040000 => 'd',
+        0o120000 => 'l',
+        0o020000 => 'c',
+        0o060000 => 'b',
+        0o010000 => 'p',
+        0o140000 => 's',
+        _ => '-',
+    };
+    let bits = "rwxrwxrwx".as_bytes();
+    let mut s = String::from(ty);
+    for i in 0..9 {
+        s.push(if mode & (1 << (8 - i)) != 0 { bits[i] as char } else { '-' });
+    }
+    s
+}
+
+pub fn octal(mode: u32) -> String {
+    format!("{:04o}", mode & 0o7777)
+}

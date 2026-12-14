@@ -2,7 +2,22 @@
 <gresources>
   <gresource prefix="/com/vknxworks/FilesCtrl">
     <file alias="style.css">style.css</file>
-    <file alias="theme-light.css">theme-light.css</file>
     <file alias="theme-dark.css">theme-dark.css</file>
+    <file alias="theme-light.css">theme-light.css</file>
+    <file alias="icons/scalable/actions/cloud-disabled-symbolic.svg">icons/scalable/actions/cloud-disabled-symbolic.svg</file>
+    <file alias="icons/scalable/actions/filesctrl-bug-symbolic.svg">icons/scalable/actions/filesctrl-bug-symbolic.svg</file>
+    <file alias="icons/scalable/actions/filesctrl-code-symbolic.svg">icons/scalable/actions/filesctrl-code-symbolic.svg</file>
+    <file alias="icons/scalable/actions/filesctrl-gavel-symbolic.svg">icons/scalable/actions/filesctrl-gavel-symbolic.svg</file>
+    <file alias="icons/scalable/actions/filesctrl-heart-symbolic.svg">icons/scalable/actions/filesctrl-heart-symbolic.svg</file>
+    <file alias="icons/scalable/actions/filesctrl-phone-symbolic.svg">icons/scalable/actions/filesctrl-phone-symbolic.svg</file>
+    <file alias="icons/scalable/actions/filesctrl-pie-symbolic.svg">icons/scalable/actions/filesctrl-pie-symbolic.svg</file>
+    <file alias="icons/scalable/actions/filesctrl-sd-symbolic.svg">icons/scalable/actions/filesctrl-sd-symbolic.svg</file>
+    <file alias="icons/scalable/actions/filesctrl-split-symbolic.svg">icons/scalable/actions/filesctrl-split-symbolic.svg</file>
+    <file alias="icons/scalable/actions/filesctrl-swap-symbolic.svg">icons/scalable/actions/filesctrl-swap-symbolic.svg</file>
+    <file alias="icons/scalable/actions/filesctrl-sync-symbolic.svg">icons/scalable/actions/filesctrl-sync-symbolic.svg</file>
+    <file alias="icons/scalable/actions/filesctrl-tune-symbolic.svg">icons/scalable/actions/filesctrl-tune-symbolic.svg</file>
+    <file alias="icons/scalable/actions/filesctrl-unzip-symbolic.svg">icons/scalable/actions/filesctrl-unzip-symbolic.svg</file>
+    <file alias="icons/scalable/actions/filesctrl-zip-symbolic.svg">icons/scalable/actions/filesctrl-zip-symbolic.svg</file>
+    <file alias="icons/scalable/actions/tag-symbolic.svg">icons/scalable/actions/tag-symbolic.svg</file>
   </gresource>
 </gresources>
