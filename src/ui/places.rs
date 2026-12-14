@@ -43,7 +43,7 @@ fn open(loc: Location) {
 }
 
 /// The Pulse hero ring (CtrlHeroRing): one ring showing the used share in the accent, a sweep from the
-/// accent to a lighter tint and back, over a blurred copy of itself for a soft glow, with the free
+/// accent to a lighter tint and back, over a blurred copy of itself for a soft glow (glow.rs), with the free
 /// space inside. 236 by 236 with an 18 wide stroke, filling up over 0.9 s.
 fn ring(frac: f64, free: &str) -> gtk::Overlay {
     const SIZE: i32 = 236;
@@ -88,16 +88,33 @@ fn ring(frac: f64, free: &str) -> gtk::Overlay {
                 let _ = cr.stroke();
             }
         };
-        // The glow: wide, faint strokes under the ring, in place of Compose's 14dp blur.
-        let glow = if pal.dark { 0.55 } else { 0.35 };
-        cr.set_line_cap(gtk::cairo::LineCap::Round);
-        for (extra, a) in [(26.0, 0.10), (16.0, 0.16), (8.0, 0.24)] {
-            set(pal.accent, glow * a);
-            cr.set_line_width(STROKE + extra);
-            cr.arc(cx, cy, r, start, start + sweep);
+        draw(STROKE, 1.0);
+    });
+    // The glow: a copy of the ring at 55% (35% in light) under it, blurred 14 (glow.rs).
+    let sg = shown.clone();
+    let glow = crate::ui::glow::Glow::new(&area, 14.0, move |cr, w, h| {
+        let sweep = sg.get() * std::f64::consts::TAU;
+        if sweep <= 0.0 {
+            return;
+        }
+        let pal = crate::theme::palette();
+        let (cx, cy) = (w as f64 / 2.0, h as f64 / 2.0);
+        let r = w.min(h) as f64 / 2.0 - (STROKE / 2.0 + 8.0);
+        let start = -std::f64::consts::FRAC_PI_2;
+        let light = pal.accent.lerp(crate::theme::Rgb(1.0, 1.0, 1.0), 0.45);
+        let alpha = if pal.dark { 0.55 } else { 0.35 };
+        cr.set_line_width(STROKE);
+        let n = ((sweep / std::f64::consts::TAU) * 120.0).ceil().max(1.0) as usize;
+        for i in 0..n {
+            let a0 = start + sweep * i as f64 / n as f64;
+            let a1 = start + sweep * (i + 1) as f64 / n as f64;
+            let f = 1.0 - (((a0 + a1) / 2.0 - start) / std::f64::consts::TAU * 2.0 - 1.0).abs();
+            let c = pal.accent.lerp(light, f as f32);
+            cr.set_source_rgba(c.0 as f64, c.1 as f64, c.2 as f64, alpha);
+            cr.set_line_cap(if i > 0 && i + 1 < n { gtk::cairo::LineCap::Butt } else { gtk::cairo::LineCap::Round });
+            cr.arc(cx, cy, r, a0, a1 + 0.002);
             let _ = cr.stroke();
         }
-        draw(STROKE, 1.0);
     });
     // Fills up like the Android ring (tween 900 ms).
     let a2 = area.clone();
@@ -110,7 +127,7 @@ fn ring(frac: f64, free: &str) -> gtk::Overlay {
         if p >= 1.0 { gtk::glib::ControlFlow::Break } else { gtk::glib::ControlFlow::Continue }
     });
     let o = gtk::Overlay::new();
-    o.set_child(Some(&area));
+    o.set_child(Some(&glow));
     let (num, unit) = match free.rsplit_once(' ') {
         Some((n, u)) => (n.to_string(), u.to_string()),
         None => (free.to_string(), String::new()),

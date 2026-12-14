@@ -2,9 +2,12 @@
 pub mod actions;
 pub mod analyser;
 pub mod batch;
+pub mod blurbar;
 pub mod browser;
 pub mod checksum;
 pub mod dialogs;
+pub mod frametest;
+pub mod glow;
 pub mod home;
 pub mod lock;
 pub mod picker;

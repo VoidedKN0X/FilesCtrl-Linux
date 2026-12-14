@@ -30,7 +30,7 @@ pub fn profile_button(win: &Window) -> gtk::Widget {
 }
 
 /// The floating tab bar (CtrlBottomBar): a pill only as wide as its tabs, centred, in the see-through
-/// bar tone with a thin edge and a soft shadow. The selected tab is a soft pill of a deeper accent tone
+/// bar tone over a blur of the page (blurbar.rs) with a thin edge and a soft shadow. The selected tab is a soft pill of a deeper accent tone
 /// with its icon and name; the others show just their icon.
 fn tab_bar(stack: &adw::ViewStack, tabs: &[(&'static str, &'static str, &'static str)]) -> gtk::Box {
     let bar = gtk::Box::new(gtk::Orientation::Horizontal, 2);
@@ -97,7 +97,14 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     let bar = tab_bar(&stack, &[("files", t("Files"), "folder-symbolic"), ("places", t("Places"), "drive-harddisk-symbolic")]);
     let overlay = gtk::Overlay::new();
     overlay.set_child(Some(&stack));
-    overlay.add_overlay(&bar);
+    // It floats over the page with the page blurred behind it (blurbar.rs): Island.kt's islandBar blurs
+    // 44 dp under its 42% bar tone. 44 still scrolls the file list at ~91 fps on the FP6
+    // (p95 16.7 ms, no blur ~115): the two-tab pill is small.
+    crate::ui::blurbar::set_radius(44.0);
+    let bar_blur = crate::ui::blurbar::BlurBar::new(&bar, &stack, 999.0, false);
+    bar_blur.set_halign(gtk::Align::Center);
+    bar_blur.set_valign(gtk::Align::End);
+    overlay.add_overlay(&bar_blur);
     // Wide windows (landscape, tablets): two panes when dual pane is on.
     let wide = adw::Breakpoint::new(adw::BreakpointCondition::new_length(adw::BreakpointConditionLengthType::MinWidth, 600.0, adw::LengthUnit::Sp));
     wide.connect_apply(|_| crate::ui::tabs::set_wide(true));
@@ -113,6 +120,10 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     // For checking screens on a device: FILESCTRL_TAB=places, FILESCTRL_PAGE=you|settings|…
     if let Ok(tab) = std::env::var("FILESCTRL_TAB") {
         stack.set_visible_child_name(&tab);
+    }
+    // FILESCTRL_TEST_FRAMES=12: after 12 s, scrolls the visible list for 4 s and prints the frame times.
+    if crate::test_mode() {
+        crate::ui::frametest::schedule(&stack, "FILESCTRL_TEST_FRAMES");
     }
     if let Ok(p) = std::env::var("FILESCTRL_PAGE") {
         unsafe { std::env::remove_var("FILESCTRL_PAGE") };
