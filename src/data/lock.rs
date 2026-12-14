@@ -467,3 +467,11 @@ pub async fn fingerprint_available() -> bool {
         .map(|(f,)| !f.is_empty())
         .unwrap_or(false)
 }
+
+/// Test runs only: removes the lock's keyring items of the test app id.
+pub async fn forget_test_items() {
+    if crate::test_mode() {
+        kr_delete("vault").await;
+        kr_delete("vault-bio").await;
+    }
+}

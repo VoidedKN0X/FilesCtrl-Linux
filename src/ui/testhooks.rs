@@ -65,6 +65,12 @@ pub fn open(w: &Window, name: &str) {
         }
         "picker" => crate::ui::picker::pick_folder(w, "Test", "OK", None, true, std::rc::Rc::new(|_l: Location| {})),
         "places" => w.select_tab("places"),
+        "loc" => {
+            if let Some(l) = Location::from_key(arg) {
+                w.select_tab("files");
+                crate::ui::tabs::open_location(l);
+            }
+        }
         _ => {
             if let Some(b) = b {
                 b.test_hook(kind, arg);

@@ -668,7 +668,6 @@ impl Vfs for CryptoVfs {
 }
 
 /// Makes a new, empty format 8 vault in [folder] of [v] (tests; scrypt N=[n]).
-#[cfg(test)]
 pub fn create_vault(v: &dyn Vfs, folder: &str, password: &str, n: u64) -> R<()> {
     let (json, key) = crypt::new_masterkey_file(password, n, 8);
     let token = crypt::new_config_token(&key);

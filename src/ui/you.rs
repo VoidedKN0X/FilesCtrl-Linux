@@ -54,7 +54,7 @@ pub fn device_name() -> String {
 
 /// Initials of the phone's name ("Fairphone 6" → "F6"), the stand-in for a profile picture.
 pub fn initials_of(name: &str) -> String {
-    let s: String = name.split([' ', '-', '_']).filter(|p| !p.is_empty()).take(2).filter_map(|p| p.chars().next()).collect::<String>().to_uppercase();
+    let s: String = name.split(|c: char| !c.is_alphanumeric()).filter(|p| !p.is_empty()).take(2).filter_map(|p| p.chars().next()).collect::<String>().to_uppercase();
     if s.is_empty() { "FC".into() } else { s }
 }
 

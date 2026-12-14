@@ -46,6 +46,11 @@ mod imp {
     }
 
     impl WidgetImpl for ZoomView {
+        // Asks for a large natural size, so containers that hand out natural sizes (the carousel)
+        // give it all the room there is.
+        fn measure(&self, _orientation: gtk::Orientation, _for_size: i32) -> (i32, i32, i32, i32) {
+            (0, 4096, -1, -1)
+        }
         fn snapshot(&self, snapshot: &gtk::Snapshot) {
             let Some(p) = self.paintable.borrow().clone() else { return };
             let obj = self.obj();

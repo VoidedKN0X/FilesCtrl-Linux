@@ -8,3 +8,6 @@
 .hash-row.matched { background: alpha(var(--accent-bg-color), 0.14); }
 .task-progress trough, .task-progress progress { min-height: 6px; border-radius: 3px; }
 .task-progress progress { background: var(--accent-bg-color); }
+
+.chip-toggle { padding: 4px 6px; font-size: 10px; }
+.chip-toggle label { font-size: 10px; }

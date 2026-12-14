@@ -256,8 +256,12 @@ impl GioVfs {
             e.uid = info.attribute_uint32("unix::uid") as i64;
             e.gid = info.attribute_uint32("unix::gid") as i64;
         }
-        e.is_link = info.is_symlink();
-        e.target = info.symlink_target().map(|p| p.to_string_lossy().to_string());
+        if info.has_attribute("standard::is-symlink") {
+            e.is_link = info.is_symlink();
+        }
+        if info.has_attribute("standard::symlink-target") {
+            e.target = info.symlink_target().map(|p| p.to_string_lossy().to_string());
+        }
         e
     }
 

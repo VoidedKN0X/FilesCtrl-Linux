@@ -50,6 +50,28 @@ const HELP: &str = "Usage: filesctrl [FOLDER|FILE...] [options]
 
 fn main() -> glib::ExitCode {
     let _ = rt::rt();
+    // Test runs only: add a server (secrets encrypted with the test keyring items), or remove the
+    // test keyring items again.
+    if test_mode() {
+        let args: Vec<String> = std::env::args().collect();
+        if args.get(1).map(String::as_str) == Some("--test-add-server") {
+            let s: data::servers::NetServer = serde_json::from_str(args.get(2).map(String::as_str).unwrap_or("{}")).expect("server json");
+            data::servers::save(&s).expect("save");
+            return glib::ExitCode::SUCCESS;
+        }
+        if args.get(1).map(String::as_str) == Some("--test-make-vault") {
+            let (dir, pw) = (args.get(2).cloned().unwrap_or_default(), args.get(3).cloned().unwrap_or_default());
+            fs::crypto::create_vault(&fs::local::LocalVfs, &dir, &pw, 1 << 15).expect("vault");
+            return glib::ExitCode::SUCCESS;
+        }
+        if args.get(1).map(String::as_str) == Some("--test-forget-keys") {
+            for k in [data::keys::CREDENTIALS, data::keys::DATA] {
+                data::keys::delete(k);
+            }
+            rt::rt().block_on(data::lock::forget_test_items());
+            return glib::ExitCode::SUCCESS;
+        }
+    }
     gio::resources_register_include!("filesctrl.gresource").expect("bundled resources");
     let app = adw::Application::builder().application_id(app_id()).flags(gio::ApplicationFlags::HANDLES_COMMAND_LINE | gio::ApplicationFlags::HANDLES_OPEN).build();
     app.connect_startup(|app| {
@@ -77,9 +99,16 @@ fn main() -> glib::ExitCode {
         });
         app.add_action(&transfers);
         dbus::register(app);
+        // Copies handed to other apps last time aren't needed any more.
+        std::thread::spawn(ui::actions::clear_cache);
     });
-    app.connect_shutdown(|_| {
+    app.connect_shutdown(|app| {
         fs::registry::close_all();
+        ui::actions::clear_cache();
+        // Test runs leave no notification behind.
+        if test_mode() {
+            app.withdraw_notification("ops");
+        }
     });
     app.connect_open(|app, files, _| {
         let paths: Vec<String> = files.iter().map(|f| f.uri().to_string()).collect();

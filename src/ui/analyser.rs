@@ -214,7 +214,8 @@ fn render(st: &Rc<St>) {
     }
     body.append(&head);
     // The three views.
-    let seg = hbox(8);
+    let seg = hbox(6);
+    seg.set_homogeneous(true);
     let views = [(View::Folders, t("FOLDERS")), (View::Largest, t("LARGEST FILES")), (View::Types, t("FILE TYPES"))];
     for (v, l) in views {
         let b = gtk::ToggleButton::builder().label(l).css_classes(["chip-toggle"]).active(st.view.get() == v).build();

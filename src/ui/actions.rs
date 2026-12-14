@@ -9,7 +9,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use adw::prelude::*;
-use gtk::{gio, glib};
+use gtk::gio;
 
 use crate::data::settings;
 use crate::fs::{FileEntry, FsError, registry};
@@ -20,6 +20,31 @@ use crate::ui::window::Window;
 thread_local! {
     /// Copies being edited in another app: written back when they change.
     static WATCHES: RefCell<Vec<gio::FileMonitor>> = const { RefCell::new(vec![]) };
+    /// Decrypted copies of vault files handed to other apps: deleted when their vault locks.
+    static VAULT_COPIES: RefCell<Vec<(String, std::path::PathBuf)>> = const { RefCell::new(vec![]) };
+    static WATCHING_VAULTS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// The vault [vault] was locked (or FilesCtrl quits): its decrypted copies go.
+fn drop_vault_copies() {
+    VAULT_COPIES.with(|l| {
+        l.borrow_mut().retain(|(id, path)| {
+            let open = crate::fs::registry::vault(id).map(|v| v.unlocked()).unwrap_or(false);
+            if !open {
+                let _ = std::fs::remove_file(path);
+            }
+            open
+        })
+    });
+}
+
+fn note_vault_copy(e: &FileEntry, path: std::path::PathBuf) {
+    // The vault this file is in (the innermost one).
+    let id = e.vfs.clone();
+    VAULT_COPIES.with(|l| l.borrow_mut().push((id, path)));
+    if !WATCHING_VAULTS.with(|w| w.replace(true)) {
+        crate::events::on_global(crate::events::Event::Vaults, |_| drop_vault_copies());
+    }
 }
 
 /// A file FilesCtrl can hand to another app, copying it first when it has to.
@@ -97,6 +122,11 @@ pub fn open_external(win: &Window, e: &FileEntry, chooser: bool, edit: bool) {
             }
         };
         let file = gio::File::for_uri(&uri);
+        if copied && e.vfs.starts_with(crate::fs::crypto::PREFIX) {
+            if let Some(p) = file.path() {
+                note_vault_copy(&e, p);
+            }
+        }
         if edit && copied && !e.vfs.starts_with(crate::fs::crypto::PREFIX) {
             watch_copy(&w, &file, &e);
         }
@@ -164,5 +194,4 @@ pub fn delete(win: &Window, items: Vec<FileEntry>, done: Rc<dyn Fn()>) {
 pub fn clear_cache() {
     let dir = crate::data::paths::cache_dir().join("open");
     let _ = std::fs::remove_dir_all(dir);
-    let _ = glib::MainContext::default();
 }

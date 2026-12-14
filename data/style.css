@@ -155,3 +155,4 @@ popover.ctrl-menu > contents { padding: 6px; border-radius: 18px; }
 .avatar-initials { font-size: 24px; font-weight: 700; color: var(--accent-fg-color); }
 .destructive-icon { color: var(--destructive-color); }
 .outline-button.small { min-height: 36px; }
+.square-button.accent-button { background: var(--accent-bg-color); color: var(--accent-fg-color); border: none; min-width: 56px; min-height: 56px; border-radius: 18px; }

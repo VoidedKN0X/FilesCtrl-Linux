@@ -21,10 +21,10 @@ pub fn open(win: &Window) {
     let clear_btn = gtk::Button::builder().label(t("Clear finished")).css_classes(["outline-button"]).build();
     clear_btn.connect_clicked(|_| ops::clear_finished());
     body.append(&clear_btn);
-    let d = sheet(win.widget(), t("Transfers"), &body);
     let (l2, c2) = (list.clone(), clear_btn.clone());
     let refresh = move || fill(&l2, &c2);
     refresh();
+    let d = sheet(win.widget(), t("Transfers"), &body);
     for e in [Event::Tasks, Event::TaskStarted, Event::TaskFinished(0)] {
         let r = refresh.clone();
         events::on(e, &list, move |_| r());

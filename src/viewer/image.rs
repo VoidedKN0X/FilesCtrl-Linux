@@ -333,12 +333,14 @@ fn load_blocking(e: &FileEntry) -> Result<Loaded, String> {
 }
 
 fn load(sl: Rc<Slide>) {
+    crate::debug(&format!("viewer: load {}", sl.entry.path));
     sl.state.set(1);
     let spin = super::spinner();
     sl.overlay.add_overlay(&spin);
     let e = sl.entry.clone();
     rt::spawn_local(async move {
         let r = rt::thread(move || load_blocking(&e)).await;
+        crate::debug(&format!("viewer: loaded {:?}", r.as_ref().map(|l| l.size).map_err(|e| e.clone())));
         sl.overlay.remove_overlay(&spin);
         if sl.state.get() != 1 {
             return;

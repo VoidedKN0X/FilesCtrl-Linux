@@ -469,8 +469,11 @@ impl Browser {
         let w = self.weak();
         self.search_entry.connect_search_changed(move |e| {
             if let Some(b) = w.upgrade() {
-                b.filter.replace(e.text().to_string());
-                if b.deep.borrow().is_some() {
+                let text = e.text().to_string();
+                b.filter.replace(text.clone());
+                // A changed query leaves the subfolder search (the same one, typed before Enter, doesn't).
+                let same = b.deep.borrow().as_ref().map(|d| d.0 == text.trim()).unwrap_or(false);
+                if b.deep.borrow().is_some() && !same {
                     b.close_deep();
                 }
                 b.refresh_view();
@@ -2381,6 +2384,28 @@ impl Browser {
             }
             "copy" | "cut" => set_clipboard(pick(self), kind == "cut"),
             "tab" => crate::ui::tabs::open_tab(self, self.location()),
+            "open" => {
+                if let Some(e) = pick(self).first() {
+                    self.open_entry(e);
+                }
+            }
+            "unlockvault" => {
+                let id = crypto::id_for(&self.location());
+                self.unlock_vault(&id, arg.to_string(), false, false);
+            }
+            "extract" => {
+                if let Some(e) = pick(self).first() {
+                    dialogs::extract(&self.win, e, self.location());
+                }
+            }
+            "zip" => {
+                let items = pick(self);
+                crate::ops::compress(items, self.location(), "test.7z".into(), archive::Format::SevenZ, Some("pw".into()));
+            }
+            "paste" => {
+                let (items, cut) = clipboard();
+                self.paste_into(items, self.location(), cut, true);
+            }
             _ => {}
         }
     }
