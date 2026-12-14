@@ -335,7 +335,7 @@ fn unreadable_card(win: &Window) -> gtk::Box {
     let b = vbox(6);
     b.add_css_class("unreadable-card");
     b.append(&label(t("Can't open your saved servers and bookmarks"), &["strong"]));
-    b.append(&label(t("They are stored encrypted on this phone, and the key that opens them is missing from the phone's secure storage or no longer matches. Nothing has been deleted or changed. Try again first; restarting the phone can help too. FilesCtrl itself still works: you can browse the phone and add servers again."), &["dim-label"]));
+    b.append(&label(t("They are stored encrypted on this phone, and the key that opens them is missing from the phone's secure storage or no longer matches. Nothing has been deleted or changed. Try again first; restarting the phone can help too. Files on this phone work as usual."), &["dim-label"]));
     let row = hbox(8);
     row.append(&flat(t("Try again"), |_| {
         rt::spawn_local(async {

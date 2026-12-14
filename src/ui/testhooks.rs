@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Screens only a tap reaches, opened directly for checking on a device (FILESCTRL_PAGE=…, test
+//! runs only): view:<path>, pdf:<path>, hex:<path>, audio:<path>, edit:<path>, props:<path>,
+//! checksum:<path>, select:<name>[,<name>…], menu:more|sort|select|item:<name>, analyse, sync,
+//! picker, compress:<name>, batch:<name>,<name>…, places.
+
+use crate::fs::{FileEntry, Location, registry};
+use crate::ui::window::Window;
+
+fn entry(path: &str) -> Option<FileEntry> {
+    registry::get(crate::fs::local::ID).ok()?.stat(path).ok()
+}
+
+pub fn open(w: &Window, name: &str) {
+    if !crate::test_mode() {
+        return;
+    }
+    let (kind, arg) = name.split_once(':').unwrap_or((name, ""));
+    let b = crate::ui::tabs::focused();
+    match kind {
+        "view" => {
+            if let Some(e) = entry(arg) {
+                crate::viewer::image::open(w, vec![e], 0);
+            }
+        }
+        "pdf" => {
+            if let Some(e) = entry(arg) {
+                crate::viewer::pdf::open(w, &e);
+            }
+        }
+        "hex" => {
+            if let Some(e) = entry(arg) {
+                crate::viewer::hex::open(w, &e);
+            }
+        }
+        "audio" => {
+            if let Some(e) = entry(arg) {
+                crate::viewer::audio::open(w, &e);
+            }
+        }
+        "edit" => {
+            if let Some(e) = entry(arg) {
+                crate::viewer::editor::open(w, &e);
+            }
+        }
+        "props" => {
+            if let Some(e) = entry(arg) {
+                crate::ui::dialogs::properties(w, e, std::rc::Rc::new(|| {}));
+            }
+        }
+        "checksum" => {
+            if let Some(e) = entry(arg) {
+                crate::ui::checksum::open(w, &e);
+            }
+        }
+        "analyse" => {
+            if let Some(b) = b {
+                crate::ui::analyser::open(w, b.location());
+            }
+        }
+        "sync" => {
+            if let Some(b) = b {
+                crate::ui::sync::open(w, b.location());
+            }
+        }
+        "picker" => crate::ui::picker::pick_folder(w, "Test", "OK", None, true, std::rc::Rc::new(|_l: Location| {})),
+        "places" => w.select_tab("places"),
+        _ => {
+            if let Some(b) = b {
+                b.test_hook(kind, arg);
+            }
+        }
+    }
+}

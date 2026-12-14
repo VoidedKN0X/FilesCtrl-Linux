@@ -13,6 +13,7 @@ pub mod server_edit;
 pub mod settings;
 pub mod sync;
 pub mod tabs;
+pub mod testhooks;
 pub mod transfers;
 pub mod util;
 pub mod widgets;

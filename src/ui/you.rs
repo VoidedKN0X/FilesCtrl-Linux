@@ -41,7 +41,7 @@ pub fn open_named(w: &Window, name: &str) {
         "lockoff" => crate::ui::lock::disable(w),
         "lockchange" => crate::ui::lock::change(w),
         "transfers" => crate::ui::transfers::open(w),
-        _ => {}
+        other => crate::ui::testhooks::open(w, other),
     }
 }
 

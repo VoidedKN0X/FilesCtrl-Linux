@@ -1,0 +1,21 @@
+{
+" · ": " · ",
+"Checking…": "Vérification…",
+"Couldn't change the default app": "Impossible de changer l'application par défaut",
+"Couldn't open the keyring to keep your logins safe.": "Impossible d'ouvrir le trousseau pour protéger vos identifiants.",
+"Default apps": "Applications par défaut",
+"FilesCtrl opens folders you open in other apps": "FilesCtrl ouvre les dossiers que vous ouvrez dans d'autres applications",
+"JetBrains Mono when installed, SIL Open Font License 1.1": "JetBrains Mono s'il est installé, SIL Open Font License 1.1",
+"No app opens folders now. Tap to use FilesCtrl": "Aucune application n'ouvre les dossiers pour l'instant. Touchez pour utiliser FilesCtrl",
+"Open in FilesCtrl": "Ouvrir dans FilesCtrl",
+"Saved servers appear as bookmarks in other apps' file choosers (\"Open\" and \"Save\" in any app), and files opened from FilesCtrl stream straight from the server.": "Les serveurs enregistrés apparaissent comme signets dans les sélecteurs de fichiers des autres applications (« Ouvrir » et « Enregistrer » dans toute application), et les fichiers ouverts depuis FilesCtrl sont lus directement depuis le serveur.",
+"The server refused the mount. Check that the export allows this phone's IP address and has the \"insecure\" option, since apps that don't run as root can't use the privileged ports some servers require.": "Le serveur a refusé le montage. Vérifiez que l'export autorise l'adresse IP de ce téléphone et a l'option « insecure », car les applications qui ne s'exécutent pas en root ne peuvent pas utiliser les ports privilégiés que certains serveurs exigent.",
+"Today": "Aujourd'hui",
+"Use as default file manager": "Utiliser comme gestionnaire de fichiers par défaut",
+"Yesterday": "Hier",
+"Zoom in": "Zoom avant",
+"Zoom out": "Zoom arrière",
+"{app} opens folders now. Tap to use FilesCtrl": "{app} ouvre les dossiers pour l'instant. Touchez pour utiliser FilesCtrl",
+"{n} files copied to the clipboard: paste them into the other app": "{n} fichiers copiés dans le presse-papiers : collez-les dans l'autre application",
+"{n}% used": "{n} % utilisés"
+}

@@ -1,0 +1,21 @@
+{
+" · ": " · ",
+"Checking…": "Controleren…",
+"Couldn't change the default app": "Kon de standaardapp niet wijzigen",
+"Couldn't open the keyring to keep your logins safe.": "Kon de sleutelbos niet openen om je aanmeldgegevens veilig te bewaren.",
+"Default apps": "Standaardapps",
+"FilesCtrl opens folders you open in other apps": "FilesCtrl opent mappen die je in andere apps opent",
+"JetBrains Mono when installed, SIL Open Font License 1.1": "JetBrains Mono als het geïnstalleerd is, SIL Open Font License 1.1",
+"No app opens folders now. Tap to use FilesCtrl": "Geen app opent nu mappen. Tik om FilesCtrl te gebruiken",
+"Open in FilesCtrl": "Openen in FilesCtrl",
+"Saved servers appear as bookmarks in other apps' file choosers (\"Open\" and \"Save\" in any app), and files opened from FilesCtrl stream straight from the server.": "Opgeslagen servers verschijnen als bladwijzers in de bestandskiezers van andere apps (\"Openen\" en \"Opslaan\" in elke app), en bestanden die je vanuit FilesCtrl opent, streamen rechtstreeks van de server.",
+"The server refused the mount. Check that the export allows this phone's IP address and has the \"insecure\" option, since apps that don't run as root can't use the privileged ports some servers require.": "De server weigerde de mount. Controleer of de export het IP-adres van deze telefoon toelaat en de optie \"insecure\" heeft, want apps die niet als root draaien kunnen de bevoorrechte poorten die sommige servers eisen niet gebruiken.",
+"Today": "Vandaag",
+"Use as default file manager": "Gebruiken als standaard bestandsbeheer",
+"Yesterday": "Gisteren",
+"Zoom in": "Inzoomen",
+"Zoom out": "Uitzoomen",
+"{app} opens folders now. Tap to use FilesCtrl": "{app} opent nu mappen. Tik om FilesCtrl te gebruiken",
+"{n} files copied to the clipboard: paste them into the other app": "{n} bestanden naar het klembord gekopieerd: plak ze in de andere app",
+"{n}% used": "{n}% gebruikt"
+}

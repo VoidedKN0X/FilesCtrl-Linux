@@ -74,13 +74,21 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     }
     if let Ok(p) = std::env::var("FILESCTRL_PAGE") {
         unsafe { std::env::remove_var("FILESCTRL_PAGE") };
+        // Steps separated by ";" run one after another, 1.2 s apart.
+        let steps: Rc<std::cell::RefCell<Vec<String>>> = Rc::new(std::cell::RefCell::new(p.split(';').map(String::from).rev().collect()));
         let w = win.clone();
         gtk::glib::timeout_add_local(std::time::Duration::from_millis(1200), move || {
             if crate::data::lock::enabled() && crate::data::lock::is_locked() {
                 return gtk::glib::ControlFlow::Continue;
             }
-            crate::ui::you::open_named(&w, &p);
-            gtk::glib::ControlFlow::Break
+            let next = steps.borrow_mut().pop();
+            match next {
+                Some(step) => {
+                    crate::ui::you::open_named(&w, &step);
+                    gtk::glib::ControlFlow::Continue
+                }
+                None => gtk::glib::ControlFlow::Break,
+            }
         });
     }
     let _: Option<Rc<()>> = None;

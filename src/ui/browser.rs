@@ -231,6 +231,8 @@ pub struct Browser {
     paste_names: gtk::Label,
     paste_btn: gtk::Button,
     suppress_activate: Cell<i64>,
+    bound: RefCell<Vec<(glib::WeakRef<gtk::ListItem>, bool)>>,
+    bound_cards: RefCell<Vec<glib::WeakRef<gtk::ListItem>>>,
 }
 
 pub type B = Rc<Browser>;
@@ -388,6 +390,8 @@ impl Browser {
             paste_names,
             paste_btn,
             suppress_activate: Cell::new(0),
+            bound: RefCell::new(vec![]),
+            bound_cards: RefCell::new(vec![]),
         });
         b.build(&search_row, &deep_list);
         b
@@ -687,75 +691,13 @@ impl Browser {
             tile.add_controller(tap);
         });
         let w = self.weak();
+
         factory.connect_bind(move |_, li| {
             let li = li.downcast_ref::<gtk::ListItem>().expect("list item");
-            let (Some(b), Some(e)) = (w.upgrade(), li.item().and_then(|o| entry_of(&o))) else { return };
-            let Some(row) = li.child().and_downcast::<gtk::Box>() else { return };
-            let tile = row.first_child().and_downcast::<gtk::Overlay>().expect("tile");
-            let texts = tile.next_sibling().and_downcast::<gtk::Box>().expect("texts");
-            let name = texts.first_child().and_downcast::<gtk::Label>().expect("name");
-            let meta = name.next_sibling().and_downcast::<gtk::Label>().expect("meta");
-            let menu = texts.next_sibling().expect("menu");
-            let img = tile.child().and_downcast::<gtk::Image>().expect("img");
-            let pic = img.next_sibling().and_downcast::<gtk::Picture>();
-            let pic = pic.or_else(|| {
-                let mut c = tile.first_child();
-                while let Some(x) = c {
-                    if let Ok(p) = x.clone().downcast::<gtk::Picture>() {
-                        return Some(p);
-                    }
-                    c = x.next_sibling();
-                }
-                None
-            });
-            let link = tile.last_child().and_downcast::<gtk::Image>();
-            let selected = b.selection.borrow().contains(&e.path);
-            name.set_label(&e.name);
-            if e.hidden() {
-                name.add_css_class("dim-label");
-            } else {
-                name.remove_css_class("dim-label");
+            if let Some(b) = w.upgrade() {
+                b.bound.borrow_mut().push((li.downgrade(), in_search));
+                b.bind_row(li, in_search);
             }
-            let sub = if in_search {
-                let rel = paths::parent(&e.path).strip_prefix(&b.location().path).unwrap_or("").trim_start_matches('/').to_string();
-                if rel.is_empty() { t("in this folder").to_string() } else { f("in {path}", &[("path", &rel)]) }
-            } else {
-                subtitle_for(&e)
-            };
-            meta.set_label(&sub);
-            let (ic, class) = kind_icon(&e);
-            for c in tile.css_classes() {
-                if c.starts_with("kind-") {
-                    tile.remove_css_class(&c);
-                }
-            }
-            tile.add_css_class(class);
-            if selected {
-                row.add_css_class("selected");
-                tile.add_css_class("selected");
-                img.set_icon_name(Some("object-select-symbolic"));
-            } else {
-                row.remove_css_class("selected");
-                tile.remove_css_class("selected");
-                img.set_icon_name(Some(ic));
-            }
-            if b.highlight.borrow().contains(&e.path) {
-                row.add_css_class("highlight");
-            } else {
-                row.remove_css_class("highlight");
-            }
-            if let Some(l) = link {
-                l.set_visible(e.is_link && !selected);
-            }
-            if let Some(p) = pic {
-                p.set_visible(false);
-                p.set_paintable(None::<&gtk::gdk::Paintable>);
-                p.set_widget_name("");
-                if !selected && has_thumbnail(&e) {
-                    request_thumb(&e, 80, &p);
-                }
-            }
-            menu.set_visible(!b.has_selection());
         });
         view.set_factory(Some(&factory));
         view.set_model(Some(&gtk::NoSelection::new(Some(store.clone()))));
@@ -819,42 +761,12 @@ impl Browser {
             card.add_controller(rc);
         });
         let w = self.weak();
+
         factory.connect_bind(move |_, li| {
             let li = li.downcast_ref::<gtk::ListItem>().expect("list item");
-            let (Some(b), Some(e)) = (w.upgrade(), li.item().and_then(|o| entry_of(&o))) else { return };
-            let Some(card) = li.child().and_downcast::<gtk::Box>() else { return };
-            let tile = card.first_child().and_downcast::<gtk::Overlay>().expect("tile");
-            let name = tile.next_sibling().and_downcast::<gtk::Label>().expect("name");
-            let size = name.next_sibling().and_downcast::<gtk::Label>().expect("size");
-            let img = tile.child().and_downcast::<gtk::Image>().expect("img");
-            let pic = tile.last_child().and_downcast::<gtk::Picture>();
-            let selected = b.selection.borrow().contains(&e.path);
-            name.set_label(&e.name);
-            size.set_label(&if e.is_dir { String::new() } else { util::size(e.size) });
-            size.set_visible(!e.is_dir);
-            let (ic, class) = kind_icon(&e);
-            for c in tile.css_classes() {
-                if c.starts_with("kind-") {
-                    tile.remove_css_class(&c);
-                }
-            }
-            tile.add_css_class(class);
-            if selected {
-                card.add_css_class("selected");
-                tile.add_css_class("selected");
-                img.set_icon_name(Some("object-select-symbolic"));
-            } else {
-                card.remove_css_class("selected");
-                tile.remove_css_class("selected");
-                img.set_icon_name(Some(ic));
-            }
-            if let Some(p) = pic {
-                p.set_visible(false);
-                p.set_paintable(None::<&gtk::gdk::Paintable>);
-                p.set_widget_name("");
-                if !selected && has_thumbnail(&e) {
-                    request_thumb(&e, 160, &p);
-                }
+            if let Some(b) = w.upgrade() {
+                b.bound_cards.borrow_mut().push(li.downgrade());
+                b.bind_card(li);
             }
         });
         self.grid.set_factory(Some(&factory));
@@ -873,6 +785,118 @@ impl Browser {
                 b.open_entry(&e);
             }
         });
+    }
+
+    fn bind_row(self: &Rc<Self>, li: &gtk::ListItem, in_search: bool) {
+
+        let Some(e) = li.item().and_then(|o| entry_of(&o)) else { return };
+        let b = self;
+        let Some(row) = li.child().and_downcast::<gtk::Box>() else { return };
+        let tile = row.first_child().and_downcast::<gtk::Overlay>().expect("tile");
+        let texts = tile.next_sibling().and_downcast::<gtk::Box>().expect("texts");
+        let name = texts.first_child().and_downcast::<gtk::Label>().expect("name");
+        let meta = name.next_sibling().and_downcast::<gtk::Label>().expect("meta");
+        let menu = texts.next_sibling().expect("menu");
+        let img = tile.child().and_downcast::<gtk::Image>().expect("img");
+        let pic = img.next_sibling().and_downcast::<gtk::Picture>();
+        let pic = pic.or_else(|| {
+            let mut c = tile.first_child();
+            while let Some(x) = c {
+                if let Ok(p) = x.clone().downcast::<gtk::Picture>() {
+                    return Some(p);
+                }
+                c = x.next_sibling();
+            }
+            None
+        });
+        let link = tile.last_child().and_downcast::<gtk::Image>();
+        let selected = b.selection.borrow().contains(&e.path);
+        name.set_label(&e.name);
+        if e.hidden() {
+            name.add_css_class("dim-label");
+        } else {
+            name.remove_css_class("dim-label");
+        }
+        let sub = if in_search {
+            let rel = paths::parent(&e.path).strip_prefix(&b.location().path).unwrap_or("").trim_start_matches('/').to_string();
+            if rel.is_empty() { t("in this folder").to_string() } else { f("in {path}", &[("path", &rel)]) }
+        } else {
+            subtitle_for(&e)
+        };
+        meta.set_label(&sub);
+        let (ic, class) = kind_icon(&e);
+        for c in tile.css_classes() {
+            if c.starts_with("kind-") {
+                tile.remove_css_class(&c);
+            }
+        }
+        tile.add_css_class(class);
+        if selected {
+            row.add_css_class("selected");
+            tile.add_css_class("selected");
+            img.set_icon_name(Some("object-select-symbolic"));
+        } else {
+            row.remove_css_class("selected");
+            tile.remove_css_class("selected");
+            img.set_icon_name(Some(ic));
+        }
+        if b.highlight.borrow().contains(&e.path) {
+            row.add_css_class("highlight");
+        } else {
+            row.remove_css_class("highlight");
+        }
+        if let Some(l) = link {
+            l.set_visible(e.is_link && !selected);
+        }
+        if let Some(p) = pic {
+            p.set_visible(false);
+            p.set_paintable(None::<&gtk::gdk::Paintable>);
+            p.set_widget_name("");
+            if !selected && has_thumbnail(&e) {
+                request_thumb(&e, 80, &p);
+            }
+        }
+        menu.set_visible(!b.has_selection());
+    }
+
+    fn bind_card(self: &Rc<Self>, li: &gtk::ListItem) {
+
+        let Some(e) = li.item().and_then(|o| entry_of(&o)) else { return };
+        let b = self;
+        let Some(card) = li.child().and_downcast::<gtk::Box>() else { return };
+        let tile = card.first_child().and_downcast::<gtk::Overlay>().expect("tile");
+        let name = tile.next_sibling().and_downcast::<gtk::Label>().expect("name");
+        let size = name.next_sibling().and_downcast::<gtk::Label>().expect("size");
+        let img = tile.child().and_downcast::<gtk::Image>().expect("img");
+        let pic = tile.last_child().and_downcast::<gtk::Picture>();
+        let selected = b.selection.borrow().contains(&e.path);
+        name.set_label(&e.name);
+        size.set_label(&if e.is_dir { String::new() } else { util::size(e.size) });
+        size.set_visible(!e.is_dir);
+        let (ic, class) = kind_icon(&e);
+        for c in tile.css_classes() {
+            if c.starts_with("kind-") {
+                tile.remove_css_class(&c);
+            }
+        }
+        tile.add_css_class(class);
+        if selected {
+            card.add_css_class("selected");
+            tile.add_css_class("selected");
+            img.set_icon_name(Some("object-select-symbolic"));
+        } else {
+            card.remove_css_class("selected");
+            tile.remove_css_class("selected");
+            img.set_icon_name(Some(ic));
+        }
+        if let Some(p) = pic {
+            p.set_visible(false);
+            p.set_paintable(None::<&gtk::gdk::Paintable>);
+            p.set_widget_name("");
+            if !selected && has_thumbnail(&e) {
+                request_thumb(&e, 160, &p);
+            }
+        }
     }
 
     // ---------- State ----------
@@ -960,11 +984,32 @@ impl Browser {
         self.update_fab();
     }
 
-    fn rebind(&self) {
-        let n = self.store.n_items();
-        self.store.items_changed(0, n, n);
-        let n = self.deep_store.n_items();
-        self.deep_store.items_changed(0, n, n);
+    /// The rows on screen show the selection again (without touching the scroll position).
+    fn rebind(self: &Rc<Self>) {
+        let rows: Vec<(gtk::ListItem, bool)> = {
+            let mut b = self.bound.borrow_mut();
+            b.retain(|(w, _)| w.upgrade().is_some());
+            let mut seen = std::collections::HashSet::new();
+            b.retain(|(w, _)| seen.insert(w.upgrade().map(|x| x.as_ptr() as usize).unwrap_or(0)));
+            b.iter().filter_map(|(w, s)| w.upgrade().map(|x| (x, *s))).collect()
+        };
+        for (li, s) in rows {
+            if li.item().is_some() {
+                self.bind_row(&li, s);
+            }
+        }
+        let cards: Vec<gtk::ListItem> = {
+            let mut b = self.bound_cards.borrow_mut();
+            b.retain(|w| w.upgrade().is_some());
+            let mut seen = std::collections::HashSet::new();
+            b.retain(|w| seen.insert(w.upgrade().map(|x| x.as_ptr() as usize).unwrap_or(0)));
+            b.iter().filter_map(|w| w.upgrade()).collect()
+        };
+        for li in cards {
+            if li.item().is_some() {
+                self.bind_card(&li);
+            }
+        }
     }
 
     // ---------- Header ----------
@@ -994,31 +1039,56 @@ impl Browser {
         let compact = self.pane_right.get() && crate::ui::tabs::dual_on();
         self.wordmark.set_label(if compact { "" } else { "FILES" });
         self.profile.set_visible(!compact);
-        clear(&self.actions_box);
+        if self.actions_box.first_child().is_none() {
+            self.build_actions();
+        }
         let loc = self.location();
-        if loc.is_vault() {
-            let w = self.weak();
-            self.actions_box.append(&small_button("system-lock-screen-symbolic", t("Lock vault"), move || {
-                if let Some(b) = w.upgrade() {
-                    b.lock_vault();
-                }
-            }));
-        }
         let tasks = crate::ops::tasks();
-        if !tasks.is_empty() {
-            let running = tasks.iter().filter(|t| t.state == crate::ops::State::Running).count();
-            let o = gtk::Overlay::new();
-            let w = self.weak();
-            o.set_child(Some(&small_button("filesctrl-swap-symbolic", t("Transfers"), move || {
-                if let Some(b) = w.upgrade() {
-                    crate::ui::transfers::open(&b.win);
+        let running = tasks.iter().filter(|t| t.state == crate::ops::State::Running).count();
+        let mut c = self.actions_box.first_child();
+        while let Some(x) = c {
+            match x.widget_name().as_str() {
+                "vault" => x.set_visible(loc.is_vault()),
+                "transfers" => {
+                    x.set_visible(!tasks.is_empty());
+                    if let Some(badge) = x.clone().downcast::<gtk::Overlay>().ok().and_then(|o| o.last_child()).and_downcast::<gtk::Label>() {
+                        badge.set_label(&running.to_string());
+                        badge.set_visible(running > 0);
+                    }
                 }
-            })));
-            if running > 0 {
-                o.add_overlay(&gtk::Label::builder().label(running.to_string()).css_classes(["badge"]).halign(gtk::Align::End).valign(gtk::Align::Start).can_target(false).build());
+                _ => {}
             }
-            self.actions_box.append(&o);
+            c = x.next_sibling();
         }
+        // Under the name: this phone, a share's storage use or the address.
+        let sub = self.subtitle_text();
+        let sub = if self.read_only() && !self.is_archive() { f("{place} · read-only", &[("place", &sub)]) } else { sub };
+        self.subtitle.set_label(&sub.to_uppercase());
+        self.title.set_label(&self.title_text());
+        self.update_crumbs();
+        self.update_fab();
+    }
+
+    /// The top bar's buttons, made once: vault lock, transfers, search, sort, more.
+    fn build_actions(self: &Rc<Self>) {
+        let w = self.weak();
+        let lockb = small_button("system-lock-screen-symbolic", t("Lock vault"), move || {
+            if let Some(b) = w.upgrade() {
+                b.lock_vault();
+            }
+        });
+        lockb.set_widget_name("vault");
+        self.actions_box.append(&lockb);
+        let o = gtk::Overlay::new();
+        o.set_widget_name("transfers");
+        let w = self.weak();
+        o.set_child(Some(&small_button("filesctrl-swap-symbolic", t("Transfers"), move || {
+            if let Some(b) = w.upgrade() {
+                crate::ui::transfers::open(&b.win);
+            }
+        })));
+        o.add_overlay(&gtk::Label::builder().css_classes(["badge"]).halign(gtk::Align::End).valign(gtk::Align::Start).can_target(false).build());
+        self.actions_box.append(&o);
         let w = self.weak();
         self.actions_box.append(&small_button("system-search-symbolic", t("Search"), move || {
             if let Some(b) = w.upgrade() {
@@ -1045,13 +1115,6 @@ impl Browser {
         });
         more_btn.replace(Some(mb.clone()));
         self.actions_box.append(&mb);
-        // Under the name: this phone, a share's storage use or the address.
-        let sub = self.subtitle_text();
-        let sub = if self.read_only() && !self.is_archive() { f("{place} · read-only", &[("place", &sub)]) } else { sub };
-        self.subtitle.set_label(&sub.to_uppercase());
-        self.title.set_label(&self.title_text());
-        self.update_crumbs();
-        self.update_fab();
     }
 
     fn subtitle_text(&self) -> String {
@@ -2253,4 +2316,72 @@ fn dial_item(text: &str, icon_name: &str, on: impl Fn() + 'static) -> gtk::Box {
     b.connect_clicked(move |_| on());
     r.append(&b);
     r
+}
+
+impl Browser {
+    /// Test runs only (FILESCTRL_PAGE): selections, menus and dialogs a tap would open.
+    pub fn test_hook(self: &Rc<Self>, kind: &str, arg: &str) {
+        let names: Vec<String> = arg.split(',').filter(|s| !s.is_empty()).map(String::from).collect();
+        let pick = |b: &Rc<Self>| -> Vec<FileEntry> { b.visible.borrow().iter().filter(|e| names.contains(&e.name)).cloned().collect() };
+        match kind {
+            "select" => {
+                for e in pick(self) {
+                    self.selection.borrow_mut().insert(e.path.clone());
+                }
+                self.selection_changed();
+            }
+            "menu" => match arg {
+                "sort" => {
+                    if let Some(b) = self.actions_box.last_child().and_then(|c| c.prev_sibling()).and_downcast::<gtk::Button>() {
+                        self.sort_menu(&b);
+                    }
+                }
+                "more" => {
+                    if let Some(b) = self.actions_box.last_child().and_downcast::<gtk::Button>() {
+                        self.more_menu(&b);
+                    }
+                }
+                "select" => {
+                    if let Some(b) = self.sel_box.last_child().and_downcast::<gtk::Button>() {
+                        self.selection_menu(&b);
+                    }
+                }
+                a if a.starts_with("item=") => {
+                    let n = &a[5..];
+                    if let Some(e) = self.visible.borrow().iter().find(|e| e.name == n).cloned() {
+                        let anchor = self.title.clone();
+                        self.item_menu(&anchor, &e, false);
+                    }
+                }
+                _ => {}
+            },
+            "compress" => {
+                let items = pick(self);
+                self.compress(items);
+            }
+            "batch" => {
+                let items = pick(self);
+                let taken = HashSet::new();
+                crate::ui::batch::open(&self.win, items, taken, Rc::new(|| {}));
+            }
+            "search" => {
+                self.open_search();
+                self.search_entry.set_text(arg);
+            }
+            "deep" => {
+                self.open_search();
+                self.search_entry.set_text(arg);
+                self.deep_search(arg);
+            }
+            "new" => self.new_item(arg == "folder"),
+            "rename" => {
+                if let Some(e) = pick(self).first() {
+                    self.rename(e);
+                }
+            }
+            "copy" | "cut" => set_clipboard(pick(self), kind == "cut"),
+            "tab" => crate::ui::tabs::open_tab(self, self.location()),
+            _ => {}
+        }
+    }
 }

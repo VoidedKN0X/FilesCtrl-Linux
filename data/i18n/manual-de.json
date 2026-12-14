@@ -1,0 +1,21 @@
+{
+" · ": " · ",
+"Checking…": "Wird geprüft…",
+"Couldn't change the default app": "Die Standard-App konnte nicht geändert werden",
+"Couldn't open the keyring to keep your logins safe.": "Der Schlüsselbund konnte nicht geöffnet werden, um deine Anmeldedaten zu schützen.",
+"Default apps": "Standard-Apps",
+"FilesCtrl opens folders you open in other apps": "FilesCtrl öffnet Ordner, die du in anderen Apps öffnest",
+"JetBrains Mono when installed, SIL Open Font License 1.1": "JetBrains Mono, wenn installiert, SIL Open Font License 1.1",
+"No app opens folders now. Tap to use FilesCtrl": "Gerade öffnet keine App Ordner. Tippe, um FilesCtrl zu verwenden",
+"Open in FilesCtrl": "In FilesCtrl öffnen",
+"Saved servers appear as bookmarks in other apps' file choosers (\"Open\" and \"Save\" in any app), and files opened from FilesCtrl stream straight from the server.": "Gespeicherte Server erscheinen als Lesezeichen in den Dateiauswahlen anderer Apps („Öffnen“ und „Speichern“ in jeder App), und aus FilesCtrl geöffnete Dateien werden direkt vom Server gestreamt.",
+"The server refused the mount. Check that the export allows this phone's IP address and has the \"insecure\" option, since apps that don't run as root can't use the privileged ports some servers require.": "Der Server hat das Einhängen abgelehnt. Prüfe, ob der Export die IP-Adresse dieses Smartphones erlaubt und die Option „insecure“ hat, da Apps, die nicht als root laufen, die privilegierten Ports nicht nutzen können, die manche Server verlangen.",
+"Today": "Heute",
+"Use as default file manager": "Als Standard-Dateimanager verwenden",
+"Yesterday": "Gestern",
+"Zoom in": "Vergrößern",
+"Zoom out": "Verkleinern",
+"{app} opens folders now. Tap to use FilesCtrl": "{app} öffnet gerade Ordner. Tippe, um FilesCtrl zu verwenden",
+"{n} files copied to the clipboard: paste them into the other app": "{n} Dateien in die Zwischenablage kopiert: füge sie in der anderen App ein",
+"{n}% used": "{n} % belegt"
+}
