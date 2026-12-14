@@ -146,7 +146,7 @@ impl Reader {
 
 pub fn open(win: &Window, e: &FileEntry) {
     let sub = format!("{} · {}", crate::ui::util::size(e.size), plural(e.size.min(i64::MAX as u64) as i64, "{n} byte", "{n} bytes", &[]));
-    let (page, tv, _, _) = super::frame(&e.name, Some(&sub), "hex");
+    let (page, tv, _) = super::frame(&e.name, Some(&sub), "hex");
     tv.set_content(Some(&super::spinner()));
     let e = e.clone();
     let tv2 = tv.clone();

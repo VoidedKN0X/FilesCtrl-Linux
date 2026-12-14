@@ -42,29 +42,72 @@ fn open(loc: Location) {
     crate::ui::tabs::open_location(loc);
 }
 
-/// A ring for the used share, with the free space inside (CtrlHeroRing).
+/// The Pulse hero ring (CtrlHeroRing): one ring showing the used share in the accent, a sweep from the
+/// accent to a lighter tint and back, over a blurred copy of itself for a soft glow, with the free
+/// space inside. 236 by 236 with an 18 wide stroke, filling up over 0.9 s.
 fn ring(frac: f64, free: &str) -> gtk::Overlay {
-    let area = gtk::DrawingArea::builder().content_width(184).content_height(184).halign(gtk::Align::Center).build();
-    area.set_draw_func(move |a, cr, w, h| {
+    const SIZE: i32 = 236;
+    const STROKE: f64 = 18.0;
+    let area = gtk::DrawingArea::builder().content_width(SIZE).content_height(SIZE).halign(gtk::Align::Center).build();
+    let shown = Rc::new(std::cell::Cell::new(0.0f64));
+    let target = frac.clamp(0.0, 1.0);
+    let sh = shown.clone();
+    area.set_draw_func(move |_, cr, w, h| {
+        let pal = crate::theme::palette();
         let size = w.min(h) as f64;
         let (cx, cy) = (w as f64 / 2.0, h as f64 / 2.0);
-        let r = size / 2.0 - 10.0;
-        let style = a.style_context();
-        #[allow(deprecated)]
-        let accent = style.lookup_color("accent_bg_color").unwrap_or(gtk::gdk::RGBA::new(0.22, 0.74, 0.97, 1.0));
-        #[allow(deprecated)]
-        let track = style.lookup_color("ctrl_raised").unwrap_or(gtk::gdk::RGBA::new(0.5, 0.5, 0.5, 0.25));
-        cr.set_line_width(12.0);
-        cr.set_line_cap(gtk::cairo::LineCap::Round);
-        cr.set_source_rgba(track.red() as f64, track.green() as f64, track.blue() as f64, track.alpha().max(0.25) as f64);
+        let r = size / 2.0 - (STROKE / 2.0 + 8.0);
+        let set = |c: crate::theme::Rgb, a: f64| cr.set_source_rgba(c.0 as f64, c.1 as f64, c.2 as f64, a);
+        set(pal.ring_track, 1.0);
+        cr.set_line_width(STROKE);
         cr.arc(cx, cy, r, 0.0, std::f64::consts::TAU);
         let _ = cr.stroke();
-        if frac > 0.0 {
-            cr.set_source_rgba(accent.red() as f64, accent.green() as f64, accent.blue() as f64, 1.0);
-            let start = -std::f64::consts::FRAC_PI_2;
-            cr.arc(cx, cy, r, start, start + std::f64::consts::TAU * frac.clamp(0.0, 1.0));
+        let sweep = sh.get() * std::f64::consts::TAU;
+        if sweep <= 0.0 {
+            return;
+        }
+        let start = -std::f64::consts::FRAC_PI_2;
+        let light = pal.accent.lerp(crate::theme::Rgb(1.0, 1.0, 1.0), 0.45);
+        // Drawn in short pieces so the colour runs along the ring: accent, lighter halfway round, accent.
+        let draw = |width: f64, alpha: f64| {
+            cr.set_line_width(width);
+            cr.set_line_cap(gtk::cairo::LineCap::Round);
+            let n = ((sweep / std::f64::consts::TAU) * 120.0).ceil().max(1.0) as usize;
+            for i in 0..n {
+                let a0 = start + sweep * i as f64 / n as f64;
+                let a1 = start + sweep * (i + 1) as f64 / n as f64;
+                let pos = ((a0 + a1) / 2.0 - start) / std::f64::consts::TAU;
+                let f = 1.0 - (pos * 2.0 - 1.0).abs();
+                set(pal.accent.lerp(light, f as f32), alpha);
+                if i > 0 && i + 1 < n {
+                    cr.set_line_cap(gtk::cairo::LineCap::Butt);
+                } else {
+                    cr.set_line_cap(gtk::cairo::LineCap::Round);
+                }
+                cr.arc(cx, cy, r, a0, a1 + 0.002);
+                let _ = cr.stroke();
+            }
+        };
+        // The glow: wide, faint strokes under the ring, in place of Compose's 14dp blur.
+        let glow = if pal.dark { 0.55 } else { 0.35 };
+        cr.set_line_cap(gtk::cairo::LineCap::Round);
+        for (extra, a) in [(26.0, 0.10), (16.0, 0.16), (8.0, 0.24)] {
+            set(pal.accent, glow * a);
+            cr.set_line_width(STROKE + extra);
+            cr.arc(cx, cy, r, start, start + sweep);
             let _ = cr.stroke();
         }
+        draw(STROKE, 1.0);
+    });
+    // Fills up like the Android ring (tween 900 ms).
+    let a2 = area.clone();
+    let begin = std::time::Instant::now();
+    area.add_tick_callback(move |_, _| {
+        let p = (begin.elapsed().as_secs_f64() / 0.9).min(1.0);
+        let eased = 1.0 - (1.0 - p).powi(3);
+        shown.set(target * eased);
+        a2.queue_draw();
+        if p >= 1.0 { gtk::glib::ControlFlow::Break } else { gtk::glib::ControlFlow::Continue }
     });
     let o = gtk::Overlay::new();
     o.set_child(Some(&area));
@@ -72,12 +115,12 @@ fn ring(frac: f64, free: &str) -> gtk::Overlay {
         Some((n, u)) => (n.to_string(), u.to_string()),
         None => (free.to_string(), String::new()),
     };
-    let b = hbox(4);
+    let b = hbox(0);
     b.set_halign(gtk::Align::Center);
     b.set_valign(gtk::Align::Center);
     b.append(&gtk::Label::builder().label(&num).css_classes(["big-number"]).build());
     if !unit.is_empty() {
-        b.append(&gtk::Label::builder().label(&unit).css_classes(["big-unit"]).valign(gtk::Align::End).build());
+        b.append(&gtk::Label::builder().label(format!(" {unit}")).css_classes(["big-unit"]).valign(gtk::Align::End).build());
     }
     o.add_overlay(&b);
     o
@@ -140,7 +183,7 @@ pub fn view(win: &Window) -> gtk::Widget {
     sc.add_css_class("tab-content");
     let tv = adw::ToolbarView::new();
     let hb = adw::HeaderBar::builder().show_title(false).show_end_title_buttons(false).show_start_title_buttons(false).build();
-    hb.pack_start(&gtk::Label::builder().label("FILES").css_classes(["wordmark"]).build());
+    hb.pack_start(&gtk::Label::builder().label("FilesCtrl").css_classes(["wordmark"]).build());
     hb.pack_end(&crate::ui::home::profile_button(win));
     tv.add_top_bar(&hb);
     tv.set_content(Some(&sc));
@@ -153,6 +196,13 @@ pub fn view(win: &Window) -> gtk::Widget {
     events::on(Event::Servers, &col, move |_| b2());
     let b2 = build.clone();
     events::on(Event::Bookmarks, &col, move |_| b2());
+    // The ring is drawn in the palette's colours: draw it again when they change.
+    let b2 = Rc::downgrade(&build);
+    crate::theme::on_change(move || {
+        if let Some(b) = b2.upgrade() {
+            b();
+        }
+    });
     // Cards and drives coming and going.
     let vm = gio::VolumeMonitor::get();
     let b2 = Rc::downgrade(&build);
@@ -172,23 +222,24 @@ fn build(win: &Window, col: &gtk::Box) {
     let title = vbox(2);
     title.add_css_class("tab-head");
     title.append(&gtk::Label::builder().label(t("This phone").to_uppercase()).xalign(0.0).css_classes(["ctrl-label"]).build());
-    title.append(&gtk::Label::builder().label(t("Places")).xalign(0.0).css_classes(["page-title"]).build());
+    title.append(&gtk::Label::builder().label(t("Places")).xalign(0.0).css_classes(["tab-title"]).build());
     col.append(&title);
     let cur = current();
     let vols = local::volumes();
     // The hero: this phone's main storage, free space as the big number.
     if let Some(primary) = vols.iter().find(|v| v.primary).cloned() {
-        let card = vbox(10);
+        // CtrlHeroCard: no box, the label row over the ring.
+        let card = vbox(14);
         card.add_css_class("hero-card");
         let top = hbox(8);
-        let l = gtk::Label::builder().label(format!("{} · {}", t("Storage"), primary.label).to_uppercase()).xalign(0.0).hexpand(true).css_classes(["ctrl-label"]).build();
+        let l = gtk::Label::builder().label(format!("{} · {}", t("Storage"), primary.label)).xalign(0.0).hexpand(true).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["ctrl-label", "strong"]).build();
         top.append(&l);
-        let trailing = gtk::Label::builder().css_classes(["ctrl-label", "accent-text"]).build();
+        let trailing = gtk::Label::builder().css_classes(["ctrl-label", "strong"]).build();
         top.append(&trailing);
         card.append(&top);
         let ring_slot = vbox(0);
         card.append(&ring_slot);
-        let meta = gtk::Label::builder().css_classes(["mono", "dim-label"]).build();
+        let meta = gtk::Label::builder().css_classes(["mono", "dim-label", "ring-meta"]).build();
         card.append(&meta);
         let is_open = cur.as_ref().map(|c| c.is_local() && crate::fs::paths::is_within(&c.path, &primary.path)).unwrap_or(false);
         let path = primary.path.clone();
@@ -197,7 +248,7 @@ fn build(win: &Window, col: &gtk::Box) {
             let sp = rt::thread(move || local::statvfs(&path)).await.filter(|s| s.total > 0);
             let free = sp.map(|s| util::size(s.free)).unwrap_or_else(|| "—".into());
             rs.append(&ring(sp.map(|s| 1.0 - s.free as f64 / s.total as f64).unwrap_or(0.0), &free));
-            tr.set_label(&if is_open { t("Open").to_uppercase() } else { sp.map(|s| f("{n}% used", &[("n", &used_percent(s))])).unwrap_or_default() });
+            tr.set_label(&if is_open { t("Open").to_string() } else { sp.map(|s| f("{n}% used", &[("n", &used_percent(s))])).unwrap_or_default() });
             if let Some(s) = sp {
                 me.set_label(&f("{free} free of {total}", &[("free", &util::size(s.free)), ("total", &util::size(s.total))]));
             }

@@ -112,7 +112,7 @@ struct PageView {
 }
 
 pub fn open(win: &Window, e: &FileEntry) {
-    let (page, tv, hb, title) = super::frame(&e.name, None, "pdf");
+    let (page, tv, bar) = super::frame(&e.name, None, "pdf");
     tv.set_content(Some(&super::spinner()));
     let e = e.clone();
     let tv2 = tv.clone();
@@ -126,13 +126,13 @@ pub fn open(win: &Window, e: &FileEntry) {
         match r {
             Err(OpenError::Protected) => tv2.set_content(Some(&super::error_view(&e.name, t("This PDF has a password. Open it in another app.")))),
             Err(OpenError::Other(m)) => tv2.set_content(Some(&super::error_view(&e.name, &m))),
-            Ok((doc, sizes)) => show(&tv2, &hb, &title, Arc::new(Mutex::new(doc)), sizes),
+            Ok((doc, sizes)) => show(&tv2, &bar, Arc::new(Mutex::new(doc)), sizes),
         }
     });
     win.push(&page);
 }
 
-fn show(tv: &adw::ToolbarView, hb: &adw::HeaderBar, title: &adw::WindowTitle, doc: Arc<Mutex<Doc>>, sizes: Vec<(f64, f64)>) {
+fn show(tv: &adw::ToolbarView, bar: &crate::ui::widgets::BackBar, doc: Arc<Mutex<Doc>>, sizes: Vec<(f64, f64)>) {
     let total = sizes.len();
     let col = gtk::Box::new(gtk::Orientation::Vertical, 8);
     col.set_margin_top(8);
@@ -166,7 +166,7 @@ fn show(tv: &adw::ToolbarView, hb: &adw::HeaderBar, title: &adw::WindowTitle, do
     };
     // Draws the pages in view (and drops far-away ones); updates "Page n of total".
     let refresh = {
-        let (sc, pages, doc, layout, order, title) = (sc.clone(), pages.clone(), doc.clone(), layout.clone(), order.clone(), title.clone());
+        let (sc, pages, doc, layout, order, bar) = (sc.clone(), pages.clone(), doc.clone(), layout.clone(), order.clone(), bar.clone());
         Rc::new(move || {
             let w = layout();
             let adj = sc.vadjustment();
@@ -205,7 +205,7 @@ fn show(tv: &adw::ToolbarView, hb: &adw::HeaderBar, title: &adw::WindowTitle, do
                     }
                 });
             }
-            title.set_subtitle(&f("Page {n} of {total}", &[("n", &(current + 1)), ("total", &total)]));
+            bar.set_subtitle(&f("Page {n} of {total}", &[("n", &(current + 1)), ("total", &total)]));
         })
     };
     {
@@ -234,9 +234,9 @@ fn show(tv: &adw::ToolbarView, hb: &adw::HeaderBar, title: &adw::WindowTitle, do
         })
     };
     let (z, s) = (zoom.clone(), set_zoom.clone());
-    hb.pack_end(&square_button("zoom-in-symbolic", t("Zoom in"), move || s(z.get() * 1.5)));
+    bar.pack_end(&square_button("zoom-in-symbolic", t("Zoom in"), move || s(z.get() * 1.5)));
     let (z, s) = (zoom.clone(), set_zoom.clone());
-    hb.pack_end(&square_button("zoom-out-symbolic", t("Zoom out"), move || s(z.get() / 1.5)));
+    bar.pack_end(&square_button("zoom-out-symbolic", t("Zoom out"), move || s(z.get() / 1.5)));
     let pinch = gtk::GestureZoom::new();
     let start = Rc::new(Cell::new(1.0));
     {

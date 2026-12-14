@@ -49,8 +49,10 @@ pub fn clear(b: &gtk::Box) {
 pub fn group(title: Option<&str>, footer: Option<&str>) -> adw::PreferencesGroup {
     let g = adw::PreferencesGroup::new();
     if let Some(t) = title {
-        g.set_title(&glib::markup_escape_text(t));
+        // CtrlSectionLabel: mono, upper case, in the muted tone.
+        g.set_title(&glib::markup_escape_text(&t.to_uppercase()));
     }
+    g.add_css_class("ctrl-group");
     if let Some(f) = footer {
         let l = label(f, &["dim-label", "caption"]);
         l.set_margin_top(8);
@@ -61,9 +63,17 @@ pub fn group(title: Option<&str>, footer: Option<&str>) -> adw::PreferencesGroup
     g
 }
 
+/// A row's icon in its small rounded tile (GroupRow: 36dp, 12dp corners, the raised tone).
+pub fn row_tile(name: &str) -> gtk::Image {
+    let i = gtk::Image::from_icon_name(name);
+    i.add_css_class("row-tile");
+    i.set_valign(gtk::Align::Center);
+    i
+}
+
 fn row_icon(row: &adw::ActionRow, name: Option<&str>, class: Option<&str>) {
     if let Some(n) = name {
-        let i = gtk::Image::from_icon_name(n);
+        let i = row_tile(n);
         if let Some(c) = class {
             i.add_css_class(c);
         }
@@ -107,14 +117,77 @@ pub fn switch_row(title: &str, subtitle: Option<&str>, icon_name: Option<&str>, 
         r.set_subtitle_lines(0);
     }
     if let Some(n) = icon_name {
-        r.add_prefix(&gtk::Image::from_icon_name(n));
+        r.add_prefix(&row_tile(n));
     }
     r.connect_active_notify(move |r| {
         if r.widget_name() != "quiet" {
+            // A light tick when flipped, like the system switches (islandToggle).
+            crate::app::haptic(if r.is_active() { "button-pressed" } else { "button-released" });
             on(r.is_active());
         }
     });
     r
+}
+
+/// A sub screen's top bar (CtrlBackBar): a 44 square back button with a thin edge, then the title in
+/// bold on the left with an optional mono subtitle under it, and actions on the right (pack_end).
+#[derive(Clone)]
+pub struct BackBar {
+    pub hb: adw::HeaderBar,
+    pub back: gtk::Button,
+    title: gtk::Label,
+    pub subtitle: gtk::Label,
+}
+
+impl BackBar {
+    /// [on_back]: None goes back a page (navigation.pop).
+    pub fn new(title: &str, subtitle: Option<&str>, on_back: Option<Box<dyn Fn()>>) -> BackBar {
+        Self::with_icon(title, subtitle, "go-previous-symbolic", t("Back"), on_back)
+    }
+
+    pub fn with_icon(title: &str, subtitle: Option<&str>, icon_name: &str, tooltip: &str, on_back: Option<Box<dyn Fn()>>) -> BackBar {
+        let hb = adw::HeaderBar::builder().show_back_button(false).show_start_title_buttons(false).show_end_title_buttons(false).css_classes(["ctrl-backbar"]).build();
+        hb.set_title_widget(Some(&gtk::Box::new(gtk::Orientation::Horizontal, 0)));
+        let back = gtk::Button::builder().icon_name(icon_name).tooltip_text(tooltip).css_classes(["square-button"]).valign(gtk::Align::Center).build();
+        match on_back {
+            Some(f) => {
+                back.connect_clicked(move |_| f());
+            }
+            None => back.set_action_name(Some("navigation.pop")),
+        }
+        hb.pack_start(&back);
+        let tl = gtk::Label::builder().label(title).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["back-title"]).build();
+        let sl = gtk::Label::builder().xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["back-sub"]).build();
+        let tb = vbox(0);
+        tb.set_valign(gtk::Align::Center);
+        tb.append(&tl);
+        tb.append(&sl);
+        hb.pack_start(&tb);
+        let me = BackBar { hb, back, title: tl, subtitle: sl };
+        me.set_title(title);
+        me.set_subtitle(subtitle.unwrap_or(""));
+        me
+    }
+
+    pub fn set_title(&self, text: &str) {
+        self.title.set_label(text);
+        self.title.set_visible(!text.is_empty());
+    }
+
+    pub fn set_subtitle(&self, text: &str) {
+        self.subtitle.set_label(text);
+        self.subtitle.set_visible(!text.is_empty());
+    }
+
+    /// A subtitle that may change later (set through the label itself).
+    pub fn live_subtitle(&self) -> gtk::Label {
+        self.subtitle.set_visible(true);
+        self.subtitle.clone()
+    }
+
+    pub fn pack_end(&self, w: &impl IsA<gtk::Widget>) {
+        self.hb.pack_end(w);
+    }
 }
 
 pub fn flat(text: &str, on: impl Fn(&gtk::Button) + 'static) -> gtk::Button {

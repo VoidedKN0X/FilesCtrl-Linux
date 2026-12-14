@@ -100,7 +100,9 @@ fn new_browser(win: &Window, pane: &Rc<Pane>, loc: Option<Location>) -> B {
     let right = pane.right;
     click.connect_pressed(move |_, _, _, _| {
         if let Some(s) = state() {
-            s.focused_right.set(right);
+            if s.focused_right.replace(right) != right {
+                mark_focus();
+            }
         }
     });
     b.root.add_controller(click);
@@ -126,10 +128,26 @@ fn show(pane: &Rc<Pane>) {
     refresh_strips(pane);
 }
 
+/// The selected tab is in the accent only in the pane last touched (BrowserPanes.kt), raised in the other.
+fn mark_focus() {
+    let Some(s) = state() else { return };
+    for p in [&s.left, &s.right] {
+        let focused = !dual_on() || s.focused_right.get() == p.right;
+        for b in p.tabs.borrow().iter() {
+            if focused {
+                b.tab_strip.add_css_class("focused");
+            } else {
+                b.tab_strip.remove_css_class("focused");
+            }
+        }
+    }
+}
+
 /// The tab strip of every tab in [pane] (shown when there are several tabs, or two panes).
 fn refresh_strips(pane: &Rc<Pane>) {
     let tabs = pane.tabs.borrow().clone();
     let show_strip = tabs.len() > 1 || dual_on();
+    glib::idle_add_local_once(mark_focus);
     for (ti, b) in tabs.iter().enumerate() {
         let strip = &b.tab_strip;
         clear(strip);

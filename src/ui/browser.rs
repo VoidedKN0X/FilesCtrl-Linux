@@ -117,6 +117,11 @@ pub fn sort_entries(list: &mut [FileEntry]) {
 
 // ---------- Icons ----------
 
+/// The easter egg's folder (FileIcon in Common.kt): one called "secret", in any case.
+fn is_secret(e: &FileEntry) -> bool {
+    e.is_dir && e.name.eq_ignore_ascii_case("secret")
+}
+
 pub fn kind_icon(e: &FileEntry) -> (&'static str, &'static str) {
     use mime::Kind::*;
     let k = mime::kind(e);
@@ -155,7 +160,7 @@ pub fn kind_icon(e: &FileEntry) -> (&'static str, &'static str) {
         Code => "kind-code",
         _ => "kind-other",
     };
-    let icon = if k == Folder && e.name.eq_ignore_ascii_case("secret") { "system-lock-screen-symbolic" } else { icon };
+    let icon = if is_secret(e) { "system-lock-screen-symbolic" } else { icon };
     (icon, class)
 }
 
@@ -256,7 +261,7 @@ impl Browser {
         normal.add_css_class("top-bar");
         let back_btn = gtk::Button::builder().icon_name("go-previous-symbolic").tooltip_text(t("Back")).css_classes(["square-button", "small"]).valign(gtk::Align::Center).build();
         normal.append(&back_btn);
-        let wordmark = gtk::Label::builder().label("FILES").css_classes(["wordmark"]).hexpand(true).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).build();
+        let wordmark = gtk::Label::builder().label("FilesCtrl").css_classes(["wordmark"]).hexpand(true).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).build();
         normal.append(&wordmark);
         let actions_box = hbox(2);
         normal.append(&actions_box);
@@ -843,6 +848,12 @@ impl Browser {
             tile.remove_css_class("selected");
             img.set_icon_name(Some(ic));
         }
+        // Easter egg: a folder called "secret" gets a padlock that wiggles now and then.
+        if !selected && is_secret(&e) {
+            img.add_css_class("secret-lock");
+        } else {
+            img.remove_css_class("secret-lock");
+        }
         if b.highlight.borrow().contains(&e.path) {
             row.add_css_class("highlight");
         } else {
@@ -891,6 +902,12 @@ impl Browser {
             card.remove_css_class("selected");
             tile.remove_css_class("selected");
             img.set_icon_name(Some(ic));
+        }
+        // Easter egg: a folder called "secret" gets a padlock that wiggles now and then.
+        if !selected && is_secret(&e) {
+            img.add_css_class("secret-lock");
+        } else {
+            img.remove_css_class("secret-lock");
         }
         if let Some(p) = pic {
             p.set_visible(false);
@@ -1040,7 +1057,7 @@ impl Browser {
         self.back_btn.set_visible(!self.history.borrow().is_empty() || self.can_go_up() || self.location() != Location::local(local::home()));
         // In dual pane the right pane leaves the wordmark and profile to the left one.
         let compact = self.pane_right.get() && crate::ui::tabs::dual_on();
-        self.wordmark.set_label(if compact { "" } else { "FILES" });
+        self.wordmark.set_label(if compact { "" } else { "FilesCtrl" });
         self.profile.set_visible(!compact);
         if self.actions_box.first_child().is_none() {
             self.build_actions();

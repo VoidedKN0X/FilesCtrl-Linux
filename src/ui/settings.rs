@@ -19,7 +19,7 @@ use crate::ui::window::Window;
 
 pub fn sub_page(title: &str, tag: &str, child: &impl IsA<gtk::Widget>) -> adw::NavigationPage {
     let tv = adw::ToolbarView::new();
-    tv.add_top_bar(&adw::HeaderBar::new());
+    tv.add_top_bar(&BackBar::new(title, None, None).hb);
     tv.set_content(Some(child));
     adw::NavigationPage::builder().title(title).tag(tag).child(&tv).build()
 }
@@ -93,14 +93,6 @@ fn build(win: &Window, col: &gtk::Box) {
     g.add(&choice(win, t("Theme"), "weather-clear-night-symbolic", crate::theme::CHOICES.iter().map(|(k, _)| (k.to_string(), theme_name(k).to_string())).collect(), s.theme.clone(), |c| {
         set(|s| s.theme = c.clone());
         crate::theme::apply(&c);
-    }));
-    g.add(&switch_row(t("Colour from wallpaper"), Some(t("Use your wallpaper's colour as the accent instead of this app's own")), Some("preferences-color-symbolic"), s.system_accent, |on| {
-        let s = settings::update(|s| s.system_accent = on);
-        crate::theme::set_options(s.system_accent, s.reduce_transparency);
-    }));
-    g.add(&switch_row(t("Reduce transparency"), Some(t("Solid panels instead of glass, nothing blurred")), Some("view-restore-symbolic"), s.reduce_transparency, |on| {
-        let s = settings::update(|s| s.reduce_transparency = on);
-        crate::theme::set_options(s.system_accent, s.reduce_transparency);
     }));
     g.add(&switch_row(t("Grid view"), Some(t("Show files as tiles instead of a list")), Some("view-grid-symbolic"), s.grid, |on| set(|s| s.grid = on)));
     g.add(&switch_row(t("Dual pane"), Some(t("Two folders side by side on tablets, unfolded foldables and in landscape")), Some("filesctrl-split-symbolic"), s.dual_pane, |on| set(|s| s.dual_pane = on)));
@@ -229,6 +221,15 @@ fn privacy_group(win: &Window, col: &gtk::Box, s: &settings::Settings) {
         g.add(&fp);
         g.add(&choice(win, t("Lock again"), "alarm-symbolic", LOCK_TIMEOUTS.iter().map(|s| (*s, lock_timeout_label(*s).to_string())).collect(), s.lock_timeout, |v| set(|s| s.lock_timeout = v)));
     }
+    // As on Android, the look's two switches sit at the end of this group.
+    g.add(&switch_row(t("Colour from wallpaper"), Some(t("Use your wallpaper's colour as the accent instead of this app's own")), Some("preferences-color-symbolic"), s.wallpaper_colour, |on| {
+        let s = settings::update(|s| s.wallpaper_colour = on);
+        crate::theme::set_options(s.wallpaper_colour, s.reduce_transparency);
+    }));
+    g.add(&switch_row(t("Reduce transparency"), Some(t("Solid panels instead of glass, nothing blurred")), Some("view-restore-symbolic"), s.reduce_transparency, |on| {
+        let s = settings::update(|s| s.reduce_transparency = on);
+        crate::theme::set_options(s.wallpaper_colour, s.reduce_transparency);
+    }));
     col.append(&g);
 }
 
@@ -328,7 +329,7 @@ fn restore_question(win: &Window, c: backup::Contents) {
             let r = rt::thread(move || backup::restore(&c2)).await;
             let s = settings::load();
             crate::theme::apply(&s.theme);
-            crate::theme::set_options(s.system_accent, s.reduce_transparency);
+            crate::theme::set_options(s.wallpaper_colour, s.reduce_transparency);
             std::thread::spawn(sync_gtk_bookmarks);
             if let Some(p) = r.problems.first() {
                 w.toast(&f("Couldn't restore everything: {error}", &[("error", p)]));

@@ -102,9 +102,15 @@ Part of the Ctrl series by VKNXWorks.
   disappear from other apps' file choosers. "Forgot PIN?" turns the lock off and forgets the saved
   passwords and keys (the servers stay)
 - **English, Dutch, French and German**, following the phone's language
-- **Ctrl look**, shared by every Ctrl app: dark (true black) and light, following Phosh's dark-style
-  setting or your choice (System, Light, Dark, Black), FilesCtrl's sky-blue accent or the system's accent
-  colour, the floating tab bar, and JetBrains Mono when it's installed
+- **Ctrl Tonal look**, as in FilesCtrl 1.21 for Android: every screen built from deep tones of one colour
+  family (soft light ones in light mode), cards and settings lists as solid rounded blocks one tone above
+  the background with icons in small tiles, the storage ring on Places, and the floating pill tab bar
+  (see-through in the bar tone; the selected tab on a soft accent pill with its name). Dark and light
+  follow Phosh's dark-style setting or your choice (System, Light, Dark, Black). **Colour from wallpaper**
+  (on by default) takes the tones from the phone's accent colour, otherwise from FilesCtrl's sky blue;
+  **Reduce transparency** makes the tab bar solid. Switches tick through feedbackd. The system fonts only
+  (the phone's monospace font for sizes, paths and labels)
+- **A hidden easter egg**: a folder called "secret" gets a wiggling padlock
 
 ## Install
 
@@ -175,5 +181,11 @@ and encryption switches** are kept with the server but can't be enforced per ser
 version choice). **The phone's screen lock for "Forgot PIN?"**: there is no API for apps to ask for it, so
 the reset is confirmed in the app. **Android's Keystore** maps to the keyring (gnome-keyring). **Per-app
 language** is an Android setting; FilesCtrl follows the phone's language. **Installing APKs** you tap
-isn't possible on Linux: they open like any other zip-based file. **The bundled JetBrains Mono font**
-isn't bundled (to keep the app small): it's used when installed, otherwise the phone's monospace font.
+isn't possible on Linux: they open like any other zip-based file. **Colour from wallpaper**: Phosh
+offers apps no wallpaper colours (Material You), so FilesCtrl works its tones out from the accent colour
+chosen in the phone's settings (libadwaita's system accent) the same way Android does from its own
+colour. **The app icon** is the Android one on its dark tile: a desktop icon can't switch between the
+light and dark tile with the theme, and Phosh has no themed (monochrome) icons. **The Fonts row** in
+About is left out: since 1.21 FilesCtrl bundles no fonts on either system, and the Android row still names
+fonts it no longer ships. **The storage ring's glow** is drawn as soft wide strokes, as GTK has no blur
+for drawn shapes.

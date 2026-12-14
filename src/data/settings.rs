@@ -20,8 +20,10 @@ pub const SORTS: [&str; 4] = ["Name", "Size", "Modified", "Type"];
 pub struct Settings {
     /// System, Light, Dark or Black.
     pub theme: String,
-    /// "Colour from wallpaper": the phone's accent instead of FilesCtrl's blue.
-    pub system_accent: bool,
+    /// "Colour from wallpaper" (on by default since Ctrl Island): the tones come from the phone's
+    /// accent colour instead of FilesCtrl's sky blue. A new key, so the old switch (off by default
+    /// before) doesn't carry over, as on Android.
+    pub wallpaper_colour: bool,
     pub reduce_transparency: bool,
     pub show_hidden: bool,
     pub folders_first: bool,
@@ -54,7 +56,7 @@ impl Default for Settings {
     fn default() -> Self {
         Settings {
             theme: "system".into(),
-            system_accent: false,
+            wallpaper_colour: true,
             reduce_transparency: false,
             show_hidden: false,
             folders_first: true,

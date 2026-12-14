@@ -82,8 +82,7 @@ fn main() -> glib::ExitCode {
             gtk::IconTheme::for_display(&display).add_resource_path("/com/vknxworks/FilesCtrl/icons");
         }
         let s = data::settings::load();
-        theme::init("/com/vknxworks/FilesCtrl", &s.theme);
-        theme::set_options(s.system_accent, s.reduce_transparency);
+        theme::init("/com/vknxworks/FilesCtrl", &s.theme, s.wallpaper_colour, s.reduce_transparency);
         let quit = gio::SimpleAction::new("quit", None);
         quit.connect_activate(|_, _| {
             if let Some(a) = app::get() {

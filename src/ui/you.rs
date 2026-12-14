@@ -12,7 +12,6 @@ const SPONSOR_URL: &str = "https://github.com/sponsors/VoidedKN0X";
 const REPO_URL: &str = "https://github.com/VoidedKN0X/FilesCtrl-Linux";
 const ISSUES_URL: &str = "https://github.com/VoidedKN0X/FilesCtrl-Linux/issues";
 const LICENCE_URL: &str = "https://www.gnu.org/licenses/gpl-3.0.html";
-const OFL_URL: &str = "https://openfontlicense.org";
 
 /// For checking screens on a device (FILESCTRL_PAGE).
 pub fn open_named(w: &Window, name: &str) {
@@ -67,6 +66,10 @@ fn os_name() -> String {
 
 pub fn page(win: &Window) -> adw::NavigationPage {
     let col = column();
+    let head = ctrl_label(t("Profile"));
+    head.set_xalign(0.0);
+    head.set_margin_start(8);
+    col.append(&head);
     let name = device_name();
     let card = hbox(16);
     card.set_margin_top(10);
@@ -99,8 +102,6 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     let lic = action_row(t("Licence"), Some(t("GNU General Public License v3.0")), Some("filesctrl-gavel-symbolic"), move || open_uri(w.widget(), LICENCE_URL));
     lic.add_suffix(&gtk::Label::builder().label("GPL-3.0").css_classes(["mono", "dim-label"]).build());
     g.add(&lic);
-    let w = win.clone();
-    g.add(&nav_row(t("Fonts"), Some(t("JetBrains Mono when installed, SIL Open Font License 1.1")), Some("preferences-desktop-font-symbolic"), move || open_uri(w.widget(), OFL_URL)));
     col.append(&g);
 
     let foot = vbox(12);
@@ -113,9 +114,8 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     col.append(&foot);
 
     let tv = adw::ToolbarView::new();
-    let hb = adw::HeaderBar::new();
-    hb.set_title_widget(Some(&ctrl_label(t("Profile"))));
-    tv.add_top_bar(&hb);
+    // CtrlBackBar with no title and a close button; "Profile" is the first section label.
+    tv.add_top_bar(&BackBar::with_icon("", None, "window-close-symbolic", t("Close"), None).hb);
     tv.set_content(Some(&scrolled(&col)));
     adw::NavigationPage::builder().title(t("You")).tag("you").child(&tv).build()
 }

@@ -101,7 +101,7 @@ fn page(win: &Window, src: Location, dest: Location) {
     buttons.append(&dry);
     buttons.append(&go);
     let tv = adw::ToolbarView::new();
-    tv.add_top_bar(&adw::HeaderBar::new());
+    tv.add_top_bar(&BackBar::new(t("Sync folder"), None, None).hb);
     tv.set_content(Some(&scrolled(&col)));
     tv.add_bottom_bar(&buttons);
     let page = adw::NavigationPage::builder().title(t("Sync folder")).tag("sync").child(&tv).build();

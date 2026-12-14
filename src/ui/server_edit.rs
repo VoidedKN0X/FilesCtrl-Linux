@@ -751,7 +751,11 @@ pub fn open(win: &Window, id: Option<&str>) {
     });
 
     // ----- Header -----
-    let hb = adw::HeaderBar::new();
+    let title = match &existing {
+        None => t("Add network").to_string(),
+        Some(e) => f("Edit {name}", &[("name", &e.type_.label())]),
+    };
+    let hb = BackBar::new(&title, None, None);
     if let Some(ex) = existing.clone() {
         let rm = gtk::Button::builder().icon_name("user-trash-symbolic").tooltip_text(t("Remove")).css_classes(["flat", "destructive-icon"]).build();
         let w = Rc::downgrade(&fm);
@@ -782,12 +786,8 @@ pub fn open(win: &Window, id: Option<&str>) {
             });
         }));
     });
-    let title = match &existing {
-        None => t("Add network").to_string(),
-        Some(e) => f("Edit {name}", &[("name", &e.type_.label())]),
-    };
     let tv = adw::ToolbarView::new();
-    tv.add_top_bar(&hb);
+    tv.add_top_bar(&hb.hb);
     tv.set_content(Some(&scrolled(&col)));
     let page = adw::NavigationPage::builder().title(title).tag("server-edit").child(&tv).build();
     fm.page.replace(Some(page.clone()));

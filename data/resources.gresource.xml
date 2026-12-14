@@ -3,8 +3,6 @@
   <gresource prefix="/com/vknxworks/FilesCtrl">
     <file alias="ops.css">ops.css</file>
     <file alias="style.css">style.css</file>
-    <file alias="theme-dark.css">theme-dark.css</file>
-    <file alias="theme-light.css">theme-light.css</file>
     <file alias="icons/scalable/actions/cloud-disabled-symbolic.svg">icons/scalable/actions/cloud-disabled-symbolic.svg</file>
     <file alias="icons/scalable/actions/filesctrl-backspace-symbolic.svg">icons/scalable/actions/filesctrl-backspace-symbolic.svg</file>
     <file alias="icons/scalable/actions/filesctrl-bug-symbolic.svg">icons/scalable/actions/filesctrl-bug-symbolic.svg</file>

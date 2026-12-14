@@ -50,7 +50,7 @@ fn source(e: &FileEntry) -> R<(String, Option<TempCopy>)> {
 }
 
 pub fn open(win: &Window, e: &FileEntry) {
-    let (page, tv, _, _) = super::frame(&e.name, Some(&crate::ui::util::size(e.size)), "audio");
+    let (page, tv, _) = super::frame(&e.name, Some(&crate::ui::util::size(e.size)), "audio");
     tv.set_content(Some(&super::spinner()));
     let e = e.clone();
     let tv2 = tv.clone();

@@ -186,16 +186,14 @@ pub fn open_uri(win: &Window, uri: &str) {
 fn editor(win: &Window, src: Src) {
     let name = src.name();
     let tv = adw::ToolbarView::new();
-    let hb = adw::HeaderBar::new();
-    hb.set_show_back_button(false);
-    let wt = adw::WindowTitle::new(&name, "");
-    hb.set_title_widget(Some(&wt));
+    let wt = crate::ui::widgets::BackBar::new(&name, None, Some(Box::new(|| {})));
+    let hb = wt.hb.clone();
     tv.add_top_bar(&hb);
     let page = adw::NavigationPage::builder().title(&name).tag("editor").child(&tv).build();
     tv.set_content(Some(&super::spinner()));
 
-    let back = gtk::Button::builder().icon_name("go-previous-symbolic").tooltip_text(t("Back")).build();
-    hb.pack_start(&back);
+    // The bar's back button (it asks first when there are unsaved changes).
+    let back = wt.back.clone();
     let wrap = gtk::ToggleButton::builder().icon_name("view-wrapped-symbolic").tooltip_text(t("Wrap lines")).active(true).build();
     let save = gtk::Button::builder().icon_name("document-save-symbolic").tooltip_text(t("Save")).sensitive(false).build();
     let more = gtk::MenuButton::builder().icon_name("view-more-symbolic").tooltip_text(t("More")).build();

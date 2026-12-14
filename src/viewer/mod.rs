@@ -49,14 +49,12 @@ pub fn read_bytes(e: &FileEntry, max: u64, too_large: &str) -> R<Vec<u8>> {
 }
 
 /// A viewer page: a header bar with the back button, the title and a subtitle.
-pub fn frame(title: &str, subtitle: Option<&str>, tag: &str) -> (adw::NavigationPage, adw::ToolbarView, adw::HeaderBar, adw::WindowTitle) {
+pub fn frame(title: &str, subtitle: Option<&str>, tag: &str) -> (adw::NavigationPage, adw::ToolbarView, crate::ui::widgets::BackBar) {
     let tv = adw::ToolbarView::new();
-    let hb = adw::HeaderBar::new();
-    let wt = adw::WindowTitle::new(title, subtitle.unwrap_or(""));
-    hb.set_title_widget(Some(&wt));
-    tv.add_top_bar(&hb);
+    let bar = crate::ui::widgets::BackBar::new(title, subtitle, None);
+    tv.add_top_bar(&bar.hb);
     let page = adw::NavigationPage::builder().title(title).tag(tag).child(&tv).build();
-    (page, tv, hb, wt)
+    (page, tv, bar)
 }
 
 /// "Couldn't open {name}" with the reason under it (ViewerError).

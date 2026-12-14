@@ -46,20 +46,15 @@ struct Picker {
 pub fn pick_folder(win: &Window, title: &str, confirm: &str, start: Option<Location>, writable: bool, on_pick: Rc<dyn Fn(Location)>) {
     let list = vbox(0);
     list.add_css_class("picker-list");
-    let subtitle = gtk::Label::builder().xalign(0.5).css_classes(["ctrl-label"]).ellipsize(gtk::pango::EllipsizeMode::Middle).build();
+    let bar = BackBar::with_icon(title, None, "window-close-symbolic", t("Cancel"), None);
+    let subtitle = bar.live_subtitle();
+    subtitle.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
     let confirm_btn = gtk::Button::builder().css_classes(["accent-button"]).hexpand(true).build();
     let new_btn = gtk::Button::builder().icon_name("folder-new-symbolic").tooltip_text(t("New folder")).css_classes(["flat"]).build();
     let p = Rc::new(Picker { win: win.clone(), current: RefCell::new(None), list: list.clone(), subtitle: subtitle.clone(), confirm_btn: confirm_btn.clone(), new_btn: new_btn.clone(), confirm: confirm.to_string(), writable, generation: std::cell::Cell::new(0) });
     let tv = adw::ToolbarView::new();
-    let hb = adw::HeaderBar::new();
-    hb.set_title_widget(Some(&{
-        let b = vbox(0);
-        b.append(&gtk::Label::builder().label(title).css_classes(["heading"]).ellipsize(gtk::pango::EllipsizeMode::End).build());
-        b.append(&subtitle);
-        b
-    }));
-    hb.pack_end(&new_btn);
-    tv.add_top_bar(&hb);
+    bar.pack_end(&new_btn);
+    tv.add_top_bar(&bar.hb);
     tv.set_content(Some(&gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).child(&adw::Clamp::builder().maximum_size(640).child(&list).build()).build()));
     let bottom = hbox(10);
     bottom.add_css_class("picker-bottom");
@@ -119,7 +114,7 @@ impl Picker {
         self.confirm_btn.set_label(&label);
         self.confirm_btn.set_sensitive(ok);
         self.new_btn.set_visible(cur.as_ref().map(can_write_to).unwrap_or(false));
-        self.subtitle.set_label(&cur.as_ref().map(place_label).unwrap_or_else(|| t("Choose a place").into()).to_uppercase());
+        self.subtitle.set_label(&cur.as_ref().map(place_label).unwrap_or_else(|| t("Choose a place").into()));
     }
 
     fn row(self: &Rc<Self>, icon_name: &str, title: &str, meta: Option<&str>, to: Option<Location>) -> gtk::Button {

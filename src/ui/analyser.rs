@@ -84,33 +84,27 @@ struct St {
 
 pub fn open(win: &Window, loc: Location) {
     let body = column();
-    let sub = gtk::Label::builder().css_classes(["mono", "dim-label", "caption"]).ellipsize(gtk::pango::EllipsizeMode::Start).build();
-    let title_box = vbox(0);
-    title_box.append(&gtk::Label::builder().label(t("Analyse storage")).css_classes(["title"]).build());
-    title_box.append(&sub);
-    let hb = adw::HeaderBar::new();
-    hb.set_title_widget(Some(&title_box));
-    let tv = adw::ToolbarView::new();
-    tv.add_top_bar(&hb);
-    tv.set_content(Some(&scrolled(&body)));
-    let page = adw::NavigationPage::builder().title(t("Analyse storage")).tag("analyser").child(&tv).build();
-    let st = Rc::new(St { win: win.clone(), loc: loc.clone(), scan: RefCell::new(None), stack: RefCell::new(vec![vec![]]), view: Cell::new(View::Folders), body: body.clone(), sub: sub.clone() });
-    sub.set_label(&crate::ui::browser::display_path(&loc));
-    // Back inside the scan before leaving the page.
-    let back = gtk::Button::builder().icon_name("go-previous-symbolic").tooltip_text(t("Back")).css_classes(["flat"]).build();
-    let st2 = st.clone();
-    let pg = page.clone();
-    back.connect_clicked(move |_| {
+    let back_cell: Rc<RefCell<Option<Rc<St>>>> = Rc::new(RefCell::new(None));
+    let bc = back_cell.clone();
+    let bar = BackBar::new(t("Analyse storage"), None, Some(Box::new(move || {
+        // Back inside the scan before leaving the page.
+        let Some(st2) = bc.borrow().clone() else { return };
         if st2.stack.borrow().len() > 1 {
             st2.stack.borrow_mut().pop();
             render(&st2);
         } else {
             st2.win.nav().pop();
         }
-        let _ = &pg;
-    });
-    hb.set_show_back_button(false);
-    hb.pack_start(&back);
+    })));
+    let sub = bar.live_subtitle();
+    sub.set_ellipsize(gtk::pango::EllipsizeMode::Start);
+    let tv = adw::ToolbarView::new();
+    tv.add_top_bar(&bar.hb);
+    tv.set_content(Some(&scrolled(&body)));
+    let page = adw::NavigationPage::builder().title(t("Analyse storage")).tag("analyser").child(&tv).build();
+    let st = Rc::new(St { win: win.clone(), loc: loc.clone(), scan: RefCell::new(None), stack: RefCell::new(vec![vec![]]), view: Cell::new(View::Folders), body: body.clone(), sub: sub.clone() });
+    sub.set_label(&crate::ui::browser::display_path(&loc));
+    back_cell.replace(Some(st.clone()));
     // Scanning.
     let scanning = vbox(6);
     scanning.append(&label(t("Adding up everything in this folder…"), &[]));

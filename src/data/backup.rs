@@ -44,7 +44,7 @@ pub fn export(include_places: bool, now: &str) -> String {
     let mut o = json!({
         "format": FORMAT, "version": VERSION, "appVersion": env!("CARGO_PKG_VERSION"), "createdAt": now,
         "settings": {
-            "theme": theme_name(&s.theme), "dynamicColor": s.system_accent, "showHidden": s.show_hidden,
+            "theme": theme_name(&s.theme), "dynamicColor": s.wallpaper_colour, "showHidden": s.show_hidden,
             "foldersFirst": s.folders_first, "sortBy": s.sort_by, "sortDescending": s.sort_descending,
             "grid": s.grid, "confirmDelete": s.confirm_delete, "networkThumbnails": s.network_thumbnails,
             "builtInViewer": s.built_in_viewer, "dualPane": s.dual_pane, "launcherBookmarks": s.launcher_bookmarks,
@@ -114,7 +114,7 @@ fn apply_settings(o: &Value) {
             s.theme = t.into();
         }
         if let Some(v) = b("dynamicColor") {
-            s.system_accent = v;
+            s.wallpaper_colour = v;
         }
         if let Some(v) = b("showHidden") {
             s.show_hidden = v;
