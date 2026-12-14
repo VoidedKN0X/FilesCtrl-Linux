@@ -156,3 +156,6 @@ popover.ctrl-menu > contents { padding: 6px; border-radius: 18px; }
 .destructive-icon { color: var(--destructive-color); }
 .outline-button.small { min-height: 36px; }
 .square-button.accent-button { background: var(--accent-bg-color); color: var(--accent-fg-color); border: none; min-width: 56px; min-height: 56px; border-radius: 18px; }
+.bar-button { min-width: 36px; min-height: 40px; }
+.top-bar .profile-button { min-width: 40px; min-height: 40px; }
+.top-bar .square-button.small { min-width: 36px; }

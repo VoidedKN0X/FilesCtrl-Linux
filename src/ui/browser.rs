@@ -256,7 +256,7 @@ impl Browser {
         normal.add_css_class("top-bar");
         let back_btn = gtk::Button::builder().icon_name("go-previous-symbolic").tooltip_text(t("Back")).css_classes(["square-button", "small"]).valign(gtk::Align::Center).build();
         normal.append(&back_btn);
-        let wordmark = gtk::Label::builder().label("FILES").css_classes(["wordmark"]).hexpand(true).xalign(0.0).build();
+        let wordmark = gtk::Label::builder().label("FILES").css_classes(["wordmark"]).hexpand(true).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).build();
         normal.append(&wordmark);
         let actions_box = hbox(2);
         normal.append(&actions_box);

@@ -65,6 +65,34 @@ pub fn open(w: &Window, name: &str) {
         }
         "picker" => crate::ui::picker::pick_folder(w, "Test", "OK", None, true, std::rc::Rc::new(|_l: Location| {})),
         "places" => w.select_tab("places"),
+        "setlock" => {
+            let (w2, pin) = (w.clone(), arg.to_string());
+            crate::rt::spawn_local(async move {
+                let ok = crate::rt::run(crate::data::lock::set_up(pin)).await;
+                crate::rt::thread(|| {
+                    crate::data::servers::rewrap(None);
+                    crate::data::vaultpw::rewrap(None);
+                })
+                .await;
+                w2.toast(if ok { "lock on" } else { "lock failed" });
+            });
+        }
+        "lock" => w.show_lock(),
+        "unlock" => {
+            let (w2, pin) = (w.clone(), arg.to_string());
+            crate::rt::spawn_local(async move {
+                let r = crate::rt::run(crate::data::lock::unlock_with_pin(pin)).await;
+                if r == crate::data::lock::PinResult::Ok {
+                    crate::data::lock::unlocked();
+                    if let Some(p) = w2.nav().find_page("lock") {
+                        w2.nav().remove(&p);
+                    }
+                    w2.unlocked();
+                } else {
+                    w2.toast(&format!("{r:?}"));
+                }
+            });
+        }
         "loc" => {
             if let Some(l) = Location::from_key(arg) {
                 w.select_tab("files");

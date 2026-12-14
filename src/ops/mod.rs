@@ -1027,6 +1027,23 @@ mod tests {
     }
 
     #[test]
+    fn saves_shared_items() {
+        let d = tmp("save");
+        let src = d.join("in.txt");
+        std::fs::write(&src, b"shared").unwrap();
+        std::fs::write(d.join("in.txt.keep"), b"").unwrap();
+        let out = d.join("out");
+        std::fs::create_dir(&out).unwrap();
+        std::fs::write(out.join("in.txt"), b"old").unwrap();
+        let v = wait(&save_incoming(vec![Incoming::File(src), Incoming::Text("note.txt".into(), "hi".into())], Location::local(out.to_string_lossy().to_string())));
+        assert_eq!(v.state, State::Done, "{v:?}");
+        assert_eq!(std::fs::read(out.join("in.txt")).unwrap(), b"old");
+        assert_eq!(std::fs::read(out.join("in (1).txt")).unwrap(), b"shared");
+        assert_eq!(std::fs::read(out.join("note.txt")).unwrap(), b"hi");
+        std::fs::remove_dir_all(&d).ok();
+    }
+
+    #[test]
     fn sync_one_way() {
         let d = tmp("sync");
         let (s, o) = (d.join("s"), d.join("o"));

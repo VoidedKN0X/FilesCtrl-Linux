@@ -78,7 +78,8 @@ pub fn page(win: &Window) -> adw::NavigationPage {
         let steps: Rc<std::cell::RefCell<Vec<String>>> = Rc::new(std::cell::RefCell::new(p.split(';').map(String::from).rev().collect()));
         let w = win.clone();
         gtk::glib::timeout_add_local(std::time::Duration::from_millis(1200), move || {
-            if crate::data::lock::enabled() && crate::data::lock::is_locked() {
+            let unlock_next = steps.borrow().last().map(|s| s.starts_with("unlock:")).unwrap_or(false);
+            if crate::data::lock::enabled() && crate::data::lock::is_locked() && !unlock_next {
                 return gtk::glib::ControlFlow::Continue;
             }
             let next = steps.borrow_mut().pop();
