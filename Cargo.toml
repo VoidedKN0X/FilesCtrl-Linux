@@ -32,6 +32,10 @@ scrypt = "0.12.0"
 aes-kw = "0.3.1"
 sevenz-rust2 = { version = "0.28.0", default-features = false, features = ["aes256", "compress"] }
 
+[features]
+# Test runs only (FILESCTRL_TEST, screen hooks, frame measurements): never in release builds.
+testhooks = []
+
 [build-dependencies]
 glib-build-tools = "0.22"
 

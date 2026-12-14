@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use super::{ErrKind, FileEntry, FsError, R, Sink, Source, Space, Untrusted, Vfs, paths};
-use crate::data::servers::{self, NetServer, Proto};
+use crate::data::servers::{NetServer, Proto};
 use crate::i18n::{f, t};
 
 // ---------- libssh ----------
@@ -334,7 +334,7 @@ fn authenticate(ssh: &Ssh, s: &NetServer, user: &CString) -> R<()> {
 
 #[cfg(not(test))]
 fn jump_server(id: &str) -> Option<NetServer> {
-    servers::get(id)
+    crate::data::servers::get(id)
 }
 
 /// Tests give their jump hosts here instead of saving them (no keyring, no app data).
@@ -944,7 +944,7 @@ impl Vfs for SftpVfs {
             return Ok(());
         }
         let p = self.vpath(path);
-        let tv = libc::timeval { tv_sec: (ms / 1000) as libc::time_t, tv_usec: ((ms % 1000) * 1000) as libc::suseconds_t };
+        let tv = libc::timeval { tv_sec: (ms / 1000) as _, tv_usec: ((ms % 1000) * 1000) as _ };
         self.call(t("Setting time"), &p, false, |c, r| {
             let cr = c_of(r)?;
             let times = [tv, tv];

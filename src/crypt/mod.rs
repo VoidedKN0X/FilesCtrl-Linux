@@ -69,6 +69,7 @@ pub fn cleartext_size(ct: u64) -> Option<u64> {
     Some(full * CHUNK as u64 + if rest == 0 { 0 } else { rest - CHUNK_OVERHEAD as u64 })
 }
 
+#[cfg(test)]
 pub fn ciphertext_size(clear: u64) -> u64 {
     let full = clear / CHUNK as u64;
     let rest = clear % CHUNK as u64;
@@ -336,6 +337,7 @@ pub fn new_masterkey_file(password: &str, n: u64, r: u32) -> (String, Masterkey)
 // ---------------------------------------------------------------- vault.cryptomator (JWT)
 
 #[derive(Debug, Clone)]
+#[allow(dead_code)] // The whole vault.cryptomator, as read (only some fields are needed).
 pub struct VaultConfig {
     pub format: i64,
     pub cipher_combo: String,
@@ -542,17 +544,6 @@ impl Cryptor {
         Ok(out)
     }
 
-    pub fn decrypt_file(&self, ct: &[u8]) -> Result<Vec<u8>, DataError> {
-        if ct.len() < HEADER_SIZE {
-            return Err(DataError);
-        }
-        let h = self.decrypt_header(&ct[..HEADER_SIZE])?;
-        let mut out = vec![];
-        for (i, c) in ct[HEADER_SIZE..].chunks(CT_CHUNK).enumerate() {
-            out.extend(self.decrypt_chunk(c, i as u64, &h)?);
-        }
-        Ok(out)
-    }
 }
 
 #[cfg(test)]

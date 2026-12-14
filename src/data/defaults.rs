@@ -38,13 +38,56 @@ pub fn make_default() -> bool {
     ok
 }
 
+/// The installed binary for D-Bus activation: ~/.local/bin/filesctrl when it's there (install.sh),
+/// else where this one runs, without the " (deleted)" Linux adds while it's being replaced.
+pub fn stable_exe() -> String {
+    let installed = gtk::glib::home_dir().join(".local/bin/filesctrl");
+    if installed.exists() {
+        return installed.to_string_lossy().into_owned();
+    }
+    let exe = std::env::current_exe().map(|p| p.to_string_lossy().into_owned()).unwrap_or_else(|_| "filesctrl".into());
+    exe.strip_suffix(" (deleted)").unwrap_or(&exe).to_string()
+}
+
+/// Entries written while FilesCtrl was being reinstalled point at "filesctrl (deleted)": point
+/// them at the installed binary again (the D-Bus service, home-screen shortcuts, the app entry).
+pub fn repair_entries() {
+    if crate::test_mode() {
+        return;
+    }
+    let exe = stable_exe();
+    let data = gtk::glib::user_data_dir();
+    let mut files = vec![data.join("dbus-1/services/org.freedesktop.FileManager1.service")];
+    if let Ok(rd) = std::fs::read_dir(data.join("applications")) {
+        files.extend(rd.flatten().map(|e| e.path()).filter(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("com.vknxworks.FilesCtrl"))));
+    }
+    for f in files {
+        let Ok(text) = std::fs::read_to_string(&f) else { continue };
+        if !text.contains(" (deleted)") {
+            continue;
+        }
+        let fixed: String = text
+            .lines()
+            .map(|l| match l.split_once('=') {
+                Some(("Exec", v)) if v.contains(" (deleted)") => {
+                    let (path, rest) = v.split_once(" (deleted)").unwrap_or((v, ""));
+                    let open = if path.starts_with('"') { "\"" } else { "" };
+                    format!("Exec={open}{exe}{rest}\n")
+                }
+                _ => format!("{l}\n"),
+            })
+            .collect();
+        let _ = std::fs::write(&f, fixed);
+    }
+}
+
 /// ~/.local/share/dbus-1/services/org.freedesktop.FileManager1.service, so the session bus starts
 /// FilesCtrl for "Show in folder" when it isn't running.
 fn write_dbus_service() {
     if crate::test_mode() {
         return;
     }
-    let exe = std::env::current_exe().map(|p| p.to_string_lossy().to_string()).unwrap_or_else(|_| "filesctrl".into());
+    let exe = stable_exe();
     let dir = gtk::glib::user_data_dir().join("dbus-1/services");
     let _ = std::fs::create_dir_all(&dir);
     let text = format!("[D-BUS Service]\nName=org.freedesktop.FileManager1\nExec={exe} --gapplication-service\n");

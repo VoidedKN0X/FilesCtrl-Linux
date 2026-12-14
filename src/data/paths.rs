@@ -13,13 +13,18 @@ fn ensure(p: PathBuf) -> PathBuf {
     p
 }
 
+/// Test runs and unit tests only: FILESCTRL_DATA keeps everything in one folder.
+fn test_data() -> Option<String> {
+    if cfg!(any(test, feature = "testhooks")) { std::env::var("FILESCTRL_DATA").ok() } else { None }
+}
+
 fn dir_name() -> &'static str {
     if crate::test_mode() { "filesctrl-test" } else { "filesctrl" }
 }
 
 /// Temporary copies (viewer copies, archives from servers, files handed to other apps).
 pub fn cache_dir() -> PathBuf {
-    if let Ok(d) = std::env::var("FILESCTRL_DATA") {
+    if let Some(d) = test_data() {
         return ensure(PathBuf::from(d).join("cache"));
     }
     ensure(gtk::glib::user_cache_dir().join(dir_name()))
@@ -27,14 +32,14 @@ pub fn cache_dir() -> PathBuf {
 
 /// Private app storage.
 pub fn files_dir() -> PathBuf {
-    if let Ok(d) = std::env::var("FILESCTRL_DATA") {
+    if let Some(d) = test_data() {
         return ensure(PathBuf::from(d));
     }
     ensure(gtk::glib::user_data_dir().join(dir_name()))
 }
 
 pub fn config_dir() -> PathBuf {
-    if let Ok(d) = std::env::var("FILESCTRL_DATA") {
+    if let Some(d) = test_data() {
         return ensure(PathBuf::from(d).join("config"));
     }
     ensure(gtk::glib::user_config_dir().join(dir_name()))

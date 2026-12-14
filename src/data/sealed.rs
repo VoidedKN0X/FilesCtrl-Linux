@@ -8,10 +8,6 @@ use crate::data::keys;
 
 pub const PREFIX: &str = "FILESCTRL-REST1:";
 
-pub fn is_sealed(s: &str) -> bool {
-    s.starts_with(PREFIX)
-}
-
 /// [plain] sealed with the data key; [plain] itself when there is no keyring (as before).
 pub fn seal(plain: &str) -> String {
     if plain.is_empty() {

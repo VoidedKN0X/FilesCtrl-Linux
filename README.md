@@ -132,33 +132,9 @@ sh install.sh
 It installs into `~/.local` (no root): the binary, the app-grid entry (plus the hidden *FilesCtrl Text
 Editor* and *Save to FilesCtrl* entries for "Open with") and the icon.
 
-## Build
+## Development
 
-Cross-compiled on a PC for the phone (aarch64 musl), never on the phone itself:
-
-```sh
-scripts/make-sysroot.sh                          # an Alpine aarch64 sysroot (once)
-scripts/build-phone.sh --release                 # cross-build for the phone
-scripts/make-release.sh                          # the release tarball
-PHONE=user@172.16.42.1 scripts/install-phone.sh  # build and install into the phone's ~/.local
-cargo test                                       # unit tests (file systems, archives, vaults, sync, …)
-scripts/test-sftp.sh                             # SFTP end to end against a throwaway local sshd
-python3 -I scripts/i18n.py table . <android-res> # translation tables from the Android app's strings
-sh scripts/gresource.sh                          # the resource list after adding an icon or CSS file
-```
-
-For checking on a device, `FILESCTRL_TEST=1` runs a separate instance (app id
-`com.vknxworks.FilesCtrl.Test`, its own data folders, keyring items and D-Bus name
-`com.vknxworks.FilesCtrl.Test.FileManager1`), so a test never touches the real one. With it,
-`FILESCTRL_TAB=places` and `FILESCTRL_PAGE=<step>[;<step>…]` open screens directly: `you`, `settings`,
-`server-new`, `transfers`, `places`, `loc:<location key>`, `view:<path>`, `pdf:<path>`, `hex:<path>`,
-`audio:<path>`, `edit:<path>`, `props:<path>`, `checksum:<path>`, `analyse`, `sync`, `picker`,
-`select:<names>`, `menu:more|sort|select|item=<name>`, `open:<name>`, `copy:<names>`, `paste`,
-`extract:<name>`, `compress:<names>`, `batch:<names>`, `deep:<query>`, `unlockvault:<password>`;
-`FILESCTRL_AUTO=ok` answers the next dialog. `filesctrl --test-add-server <json>`,
-`--test-make-vault <folder> <password>` and `--test-forget-keys` (test runs only) set up and clean up.
-`FILESCTRL_TEST_FRAMES=12` scrolls the visible list for 4 s after 12 s and prints the frame times
-(`CTRL_BLUR=0` turns the blur behind the tab bar off, `CTRL_BLUR_RADIUS=<px>` changes its radius).
+Building from source and testing: [DEVELOPMENT.md](DEVELOPMENT.md).
 
 ## Licence
 

@@ -246,16 +246,11 @@ pub async fn unlock_with_pin(pin: String) -> PinResult {
     let fails = st.failed;
     save_state(&st);
     let t0 = std::time::Instant::now();
-    let dbg = std::env::var_os("FILESCTRL_DEBUG").is_some();
     let Some(file) = kr_get("vault").await.and_then(|b| serde_json::from_slice::<VaultFile>(&b).ok()) else { return PinResult::Wrong };
-    if dbg {
-        eprintln!("vault read in {:?}", t0.elapsed());
-    }
+    crate::debug(&format!("vault read in {:?}", t0.elapsed()));
     let (Ok(salt), Ok(wrapped)) = (b64().decode(&file.salt), b64().decode(&file.wrapped)) else { return PinResult::Wrong };
     let k = tokio::task::spawn_blocking(move || kek(&pin, &salt)).await.unwrap_or([0u8; 32]);
-    if dbg {
-        eprintln!("key derived after {:?}", t0.elapsed());
-    }
+    crate::debug(&format!("key derived after {:?}", t0.elapsed()));
     match aes_open(&k, &wrapped).and_then(|v| <[u8; 32]>::try_from(v.as_slice()).ok()) {
         Some(key) => {
             let mut st = load_state();

@@ -675,7 +675,7 @@ impl Vfs for NfsVfs {
         }
         let p = self.path(path);
         let c = cstr(&p)?;
-        let tv = libc::timeval { tv_sec: (ms / 1000) as libc::time_t, tv_usec: ((ms % 1000) * 1000) as libc::suseconds_t };
+        let tv = libc::timeval { tv_sec: (ms / 1000) as _, tv_usec: ((ms % 1000) * 1000) as _ };
         self.call(t("Setting time"), Some(&p), false, |h| {
             let mut times = [tv, tv];
             rc0(unsafe { nfs_utimes(h, c.as_ptr(), times.as_mut_ptr()) })

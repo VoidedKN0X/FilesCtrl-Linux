@@ -5,7 +5,7 @@
 use std::fs;
 use std::io::Write;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use gtk::gio;
 use gtk::prelude::*;
@@ -98,7 +98,7 @@ impl Sink for FileSink {
 
 pub fn set_times(path: &str, ms: i64) -> R<()> {
     let c = std::ffi::CString::new(path).map_err(|_| FsError::new(t("Invalid character")))?;
-    let ts = libc::timespec { tv_sec: (ms / 1000) as libc::time_t, tv_nsec: ((ms % 1000) * 1_000_000) as _ };
+    let ts = libc::timespec { tv_sec: (ms / 1000) as _, tv_nsec: ((ms % 1000) * 1_000_000) as _ };
     let times = [libc::timespec { tv_sec: 0, tv_nsec: libc::UTIME_OMIT }, ts];
     if unsafe { libc::utimensat(libc::AT_FDCWD, c.as_ptr(), times.as_ptr(), 0) } != 0 {
         return Err(FsError::from_io(std::io::Error::last_os_error(), t("Setting time"), path));
@@ -209,13 +209,5 @@ impl Vfs for LocalVfs {
     }
     fn uri(&self, path: &str) -> Option<String> {
         Some(gio::File::for_path(path).uri().to_string())
-    }
-}
-
-/// Whether [p] is on the same file system as [q] (renames across devices fail).
-pub fn same_device(p: &Path, q: &Path) -> bool {
-    match (fs::metadata(p), fs::metadata(q)) {
-        (Ok(a), Ok(b)) => a.dev() == b.dev(),
-        _ => false,
     }
 }

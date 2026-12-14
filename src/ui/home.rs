@@ -98,9 +98,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     let overlay = gtk::Overlay::new();
     overlay.set_child(Some(&stack));
     // It floats over the page with the page blurred behind it (blurbar.rs): Island.kt's islandBar blurs
-    // 44 dp under its 42% bar tone. 44 still scrolls the file list at ~91 fps on the FP6
-    // (p95 16.7 ms, no blur ~115): the two-tab pill is small.
-    crate::ui::blurbar::set_radius(44.0);
+    // 44 dp (blurbar's default) under its 42% bar tone.
     let bar_blur = crate::ui::blurbar::BlurBar::new(&bar, &stack, 999.0, false);
     bar_blur.set_halign(gtk::Align::Center);
     bar_blur.set_valign(gtk::Align::End);
@@ -118,14 +116,15 @@ pub fn page(win: &Window) -> adw::NavigationPage {
         }
     });
     // For checking screens on a device: FILESCTRL_TAB=places, FILESCTRL_PAGE=you|settings|…
-    if let Ok(tab) = std::env::var("FILESCTRL_TAB") {
+    if let Some(tab) = crate::test_mode().then(|| std::env::var("FILESCTRL_TAB").ok()).flatten() {
         stack.set_visible_child_name(&tab);
     }
     // FILESCTRL_TEST_FRAMES=12: after 12 s, scrolls the visible list for 4 s and prints the frame times.
+    #[cfg(feature = "testhooks")]
     if crate::test_mode() {
         crate::ui::frametest::schedule(&stack, "FILESCTRL_TEST_FRAMES");
     }
-    if let Ok(p) = std::env::var("FILESCTRL_PAGE") {
+    if let Some(p) = crate::test_mode().then(|| std::env::var("FILESCTRL_PAGE").ok()).flatten() {
         unsafe { std::env::remove_var("FILESCTRL_PAGE") };
         // Steps separated by ";" run one after another, 1.2 s apart.
         let steps: Rc<std::cell::RefCell<Vec<String>>> = Rc::new(std::cell::RefCell::new(p.split(';').map(String::from).rev().collect()));

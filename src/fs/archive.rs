@@ -85,7 +85,7 @@ mod ffi {
         pub fn archive_entry_perm(e: *mut archive_entry) -> libc::mode_t;
         pub fn archive_entry_size(e: *mut archive_entry) -> i64;
         pub fn archive_entry_size_is_set(e: *mut archive_entry) -> c_int;
-        pub fn archive_entry_mtime(e: *mut archive_entry) -> libc::time_t;
+        pub fn archive_entry_mtime(e: *mut archive_entry) -> i64;
         pub fn archive_entry_mtime_nsec(e: *mut archive_entry) -> c_long;
         pub fn archive_entry_mtime_is_set(e: *mut archive_entry) -> c_int;
         pub fn archive_entry_is_encrypted(e: *mut archive_entry) -> c_int;
@@ -114,7 +114,7 @@ mod ffi {
         pub fn archive_entry_set_filetype(e: *mut archive_entry, t: libc::c_uint);
         pub fn archive_entry_set_perm(e: *mut archive_entry, p: libc::mode_t);
         pub fn archive_entry_set_size(e: *mut archive_entry, s: i64);
-        pub fn archive_entry_set_mtime(e: *mut archive_entry, s: libc::time_t, ns: c_long);
+        pub fn archive_entry_set_mtime(e: *mut archive_entry, s: i64, ns: c_long);
     }
 }
 
@@ -233,7 +233,7 @@ fn entry_mtime(e: *mut ffi::archive_entry) -> i64 {
         if ffi::archive_entry_mtime_is_set(e) == 0 {
             return 0;
         }
-        ffi::archive_entry_mtime(e) as i64 * 1000 + ffi::archive_entry_mtime_nsec(e) as i64 / 1_000_000
+        ffi::archive_entry_mtime(e) * 1000 + ffi::archive_entry_mtime_nsec(e) as i64 / 1_000_000
     }
 }
 
@@ -1107,7 +1107,7 @@ impl LibWriter {
             ffi::archive_entry_set_perm(e, if perm != 0 { perm } else if is_dir { 0o755 } else { 0o644 });
             ffi::archive_entry_set_size(e, if is_dir { 0 } else { size as i64 });
             if modified > 0 {
-                ffi::archive_entry_set_mtime(e, (modified / 1000) as libc::time_t, ((modified % 1000) * 1_000_000) as c_long);
+                ffi::archive_entry_set_mtime(e, modified / 1000, ((modified % 1000) * 1_000_000) as c_long);
             }
             let rc = ffi::archive_write_header(self.a, e);
             ffi::archive_entry_free(e);

@@ -27,6 +27,7 @@ pub struct Contents {
     pub created_at: String,
     pub servers: Vec<NetServer>,
     pub bookmarks: Vec<(String, String)>,
+    #[allow(dead_code)]
     pub has_settings: bool,
 }
 

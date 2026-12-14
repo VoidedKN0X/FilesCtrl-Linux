@@ -27,15 +27,12 @@ pub fn app_id() -> &'static str {
 
 pub fn test_mode() -> bool {
     static T: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *T.get_or_init(|| std::env::var("FILESCTRL_TEST").map(|v| !v.is_empty() && v != "0").unwrap_or(false))
+    cfg!(feature = "testhooks") && *T.get_or_init(|| std::env::var("FILESCTRL_TEST").map(|v| !v.is_empty() && v != "0").unwrap_or(false))
 }
 
-/// Debug output with FILESCTRL_DEBUG=1.
+/// Debug output, only with G_MESSAGES_DEBUG=filesctrl (or all).
 pub fn debug(msg: &str) {
-    static D: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    if *D.get_or_init(|| std::env::var_os("FILESCTRL_DEBUG").is_some()) {
-        eprintln!("filesctrl: {msg}");
-    }
+    glib::g_debug!("filesctrl", "{msg}");
 }
 
 const HELP: &str = "Usage: filesctrl [FOLDER|FILE...] [options]
@@ -100,6 +97,7 @@ fn main() -> glib::ExitCode {
         dbus::register(app);
         // Copies handed to other apps last time aren't needed any more.
         std::thread::spawn(ui::actions::clear_cache);
+        std::thread::spawn(data::defaults::repair_entries);
     });
     app.connect_shutdown(|app| {
         fs::registry::close_all();

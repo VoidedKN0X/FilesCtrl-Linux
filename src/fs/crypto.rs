@@ -110,11 +110,6 @@ impl CryptoVfs {
         self.cryptor.read().unwrap().as_ref().map(|c| !c.key.destroyed()).unwrap_or(false)
     }
 
-    /// The vault's folder (where its encrypted files are).
-    pub fn folder(&self) -> &Location {
-        &self.folder
-    }
-
     /// Checks [password] (slow: scrypt; off the main thread) and keeps the keys in memory.
     pub fn unlock(&self, password: &str) -> R<()> {
         let inner = self.inner()?;

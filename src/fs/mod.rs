@@ -111,6 +111,7 @@ impl FileEntry {
     pub fn parent_location(&self) -> Location {
         Location::new(self.vfs.clone(), paths::parent(&self.path))
     }
+    #[cfg(test)]
     pub fn perms(&self) -> u32 {
         self.mode & 0o777
     }

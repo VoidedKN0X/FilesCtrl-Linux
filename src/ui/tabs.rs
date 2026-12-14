@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::data::settings;
 use crate::events::{self, Event};
-use crate::fs::{Location, archive, crypto, local};
+use crate::fs::{Location, archive, crypto};
 use crate::i18n::{f, t};
 use crate::ui::browser::{B, Browser};
 use crate::ui::widgets::*;
@@ -384,9 +384,4 @@ fn layout() {
         }
     }
     let _ = &s.files;
-}
-
-/// The home folder, for a tab that has nowhere else to go.
-pub fn home() -> Location {
-    Location::local(local::home())
 }

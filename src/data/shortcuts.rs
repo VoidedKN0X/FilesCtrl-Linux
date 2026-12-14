@@ -29,7 +29,7 @@ fn quote(s: &str) -> String {
 }
 
 fn exe() -> String {
-    std::env::current_exe().map(|p| p.to_string_lossy().to_string()).unwrap_or_else(|_| "filesctrl".into())
+    crate::data::defaults::stable_exe()
 }
 
 fn clean_name(s: &str) -> String {

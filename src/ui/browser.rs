@@ -224,8 +224,6 @@ pub struct Browser {
     store: gio::ListStore,
     list: gtk::ListView,
     grid: gtk::GridView,
-    list_sc: gtk::ScrolledWindow,
-    grid_sc: gtk::ScrolledWindow,
     deep_label: gtk::Label,
     deep_store: gio::ListStore,
     msg_box: gtk::Box,
@@ -385,8 +383,6 @@ impl Browser {
             store,
             list,
             grid,
-            list_sc,
-            grid_sc,
             deep_label,
             deep_store,
             msg_box,
@@ -927,16 +923,8 @@ impl Browser {
         self.loc.borrow().clone()
     }
 
-    pub fn is_local(&self) -> bool {
-        self.location().is_local()
-    }
-
     pub fn is_archive(&self) -> bool {
         self.location().is_archive()
-    }
-
-    pub fn is_vault(&self) -> bool {
-        self.location().is_vault()
     }
 
     /// Archives, read-only servers, and vaults inside either.

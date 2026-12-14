@@ -285,13 +285,6 @@ fn opened(s: &NetServer) -> NetServer {
     NetServer { password: decrypt_secret(&s.password).unwrap_or_default(), private_key: decrypt_secret(&s.private_key).unwrap_or_default(), ..s.clone() }
 }
 
-/// Every saved server, with secrets decrypted where they can be (empty while locked).
-pub fn all() -> Vec<NetServer> {
-    let mut s = STORE.lock().unwrap();
-    ensure(&mut s);
-    s.list.iter().map(opened).collect()
-}
-
 /// Without decrypting anything (lists, titles).
 pub fn all_plain() -> Vec<NetServer> {
     let mut s = STORE.lock().unwrap();
@@ -303,16 +296,6 @@ impl NetServer {
     fn cleaned_keep_trust(&self) -> NetServer {
         NetServer { password: String::new(), private_key: String::new(), ..self.clone() }
     }
-    /// A password or key is saved (whether or not it can be read now).
-    pub fn has_secret(&self) -> bool {
-        has_secret(&self.id)
-    }
-}
-
-pub fn has_secret(id: &str) -> bool {
-    let mut s = STORE.lock().unwrap();
-    ensure(&mut s);
-    s.list.iter().any(|x| x.id == id && (!x.password.is_empty() || !x.private_key.is_empty()))
 }
 
 pub fn get(id: &str) -> Option<NetServer> {

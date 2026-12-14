@@ -16,8 +16,6 @@ static CACHE: Mutex<Option<HashMap<&'static str, [u8; 32]>>> = Mutex::new(None);
 
 pub const CREDENTIALS: &str = "credentials-key";
 pub const DATA: &str = "data-key";
-pub const LOCK_PEPPER: &str = "lock-pepper";
-pub const LOCK_BIOMETRIC: &str = "lock-biometric";
 
 fn attrs(kind: &str) -> HashMap<&str, &str> {
     HashMap::from([("application", crate::app_id()), ("kind", kind)])
@@ -104,7 +102,7 @@ pub fn seal(key: &[u8; 32], plain: &[u8]) -> Vec<u8> {
     let mut iv = [0u8; 12];
     rand::thread_rng().fill_bytes(&mut iv);
     let mut out = iv.to_vec();
-    out.extend(cipher.encrypt(aes_gcm::Nonce::from_slice(&iv), plain).expect("encrypt"));
+    out.extend(cipher.encrypt(&aes_gcm::Nonce::from(iv), plain).expect("encrypt"));
     out
 }
 
@@ -113,7 +111,7 @@ pub fn open(key: &[u8; 32], data: &[u8]) -> Option<Vec<u8>> {
         return None;
     }
     let cipher = aes_gcm::Aes256Gcm::new_from_slice(key).ok()?;
-    cipher.decrypt(aes_gcm::Nonce::from_slice(&data[..12]), &data[12..]).ok()
+    cipher.decrypt(&aes_gcm::Nonce::from(<[u8; 12]>::try_from(&data[..12]).ok()?), &data[12..]).ok()
 }
 
 pub fn b64(b: &[u8]) -> String {

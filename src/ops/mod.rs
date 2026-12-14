@@ -207,14 +207,6 @@ pub fn clear_finished() {
     crate::events::send(crate::events::Event::Tasks);
 }
 
-/// Cancels everything (FilesCtrl quits).
-pub fn cancel_all() {
-    for t in TASKS.lock().unwrap().iter() {
-        t.cancel.store(true, Ordering::SeqCst);
-        t.paused.store(false, Ordering::SeqCst);
-    }
-}
-
 fn launch(title: String, touched: Vec<Location>, uses: HashSet<String>, pausable: bool, retry: Option<Retry>, work: impl FnOnce(&Task) -> R<()> + Send + 'static) -> Arc<Task> {
     let task = Arc::new(Task {
         id: NEXT.fetch_add(1, Ordering::SeqCst),

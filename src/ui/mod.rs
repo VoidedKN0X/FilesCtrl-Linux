@@ -6,6 +6,7 @@ pub mod blurbar;
 pub mod browser;
 pub mod checksum;
 pub mod dialogs;
+#[cfg(feature = "testhooks")]
 pub mod frametest;
 pub mod glow;
 pub mod home;

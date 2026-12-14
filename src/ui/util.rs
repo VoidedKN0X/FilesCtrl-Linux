@@ -3,7 +3,7 @@
 
 use gtk::glib;
 
-use crate::i18n::{lang, t};
+use crate::i18n::lang;
 
 pub fn month(m: u32, short: bool) -> &'static str {
     let i = (m.clamp(1, 12) - 1) as usize;
@@ -24,34 +24,8 @@ pub fn month(m: u32, short: bool) -> &'static str {
     }
 }
 
-fn weekday_name(wd: i32) -> &'static str {
-    let i = (wd.clamp(1, 7) - 1) as usize;
-    match lang() {
-        "nl" => ["maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag"][i],
-        "fr" => ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"][i],
-        "de" => ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"][i],
-        _ => ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][i],
-    }
-}
-
 pub fn local(ms: i64) -> Option<glib::DateTime> {
     glib::DateTime::from_unix_local(ms.div_euclid(1000)).ok()
-}
-
-/// The local day of [ms] as (year, month, day).
-pub fn day_of(ms: i64) -> (i32, u32, u32) {
-    local(ms).map(|d| (d.year(), d.month() as u32, d.day_of_month() as u32)).unwrap_or((1970, 1, 1))
-}
-
-/// A day in full (FormatStyle.FULL): "Monday, 14 December 2026".
-pub fn date_full(y: i32, m: u32, d: u32) -> String {
-    let wd = glib::DateTime::new(&glib::TimeZone::utc(), y, m as i32, d as i32, 12, 0, 0.0).map(|x| x.day_of_week()).unwrap_or(1);
-    let wd = weekday_name(wd);
-    match lang() {
-        "nl" | "fr" => format!("{wd} {d} {} {y}", month(m, false)),
-        "de" => format!("{wd}, {d}. {} {y}", month(m, false)),
-        _ => format!("{wd}, {d} {} {y}", month(m, false)),
-    }
 }
 
 /// A day (FormatStyle.LONG): "14 December 2026".
@@ -60,27 +34,6 @@ pub fn date_long(y: i32, m: u32, d: u32) -> String {
         "de" => format!("{d}. {} {y}", month(m, false)),
         _ => format!("{d} {} {y}", month(m, false)),
     }
-}
-
-/// A grid's day heading: Today, Yesterday or the date in full.
-pub fn day_label(day: (i32, u32, u32)) -> String {
-    let now = crate::data::paths::now_ms();
-    if day == day_of(now) {
-        return t("Today").to_string();
-    }
-    if day == day_of(now - 86_400_000) {
-        return t("Yesterday").to_string();
-    }
-    date_full(day.0, day.1, day.2)
-}
-
-/// "December 2026" (the fast-scroll bubble).
-pub fn month_year(ms: i64) -> String {
-    let (y, m, _) = day_of(ms);
-    let name = month(m, false);
-    let mut c = name.chars();
-    let cap = c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default();
-    format!("{cap} {y}")
 }
 
 /// Date and time (DateFormat MEDIUM + SHORT): "14 Dec 2026, 10:30".
@@ -94,12 +47,6 @@ pub fn date_time(ms: i64, long: bool) -> String {
         "nl" => format!("{date} {time}"),
         _ => format!("{date}, {time}"),
     }
-}
-
-/// "1:05" or "1:02:03".
-pub fn duration(ms: i64) -> String {
-    let s = ms.max(0) / 1000;
-    if s >= 3600 { format!("{}:{:02}:{:02}", s / 3600, s % 3600 / 60, s % 60) } else { format!("{}:{:02}", s / 60, s % 60) }
 }
 
 /// Formatter.formatShortFileSize: "820 kB", "1.2 MB", with the language's decimal comma.
