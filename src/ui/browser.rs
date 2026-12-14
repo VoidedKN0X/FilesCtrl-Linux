@@ -258,7 +258,7 @@ impl Browser {
         // Top bars: normal, selection, search.
         let bar_stack = gtk::Stack::builder().transition_type(gtk::StackTransitionType::Crossfade).build();
         let normal = hbox(4);
-        normal.add_css_class("top-bar");
+        normal.add_css_class("browser-top");
         let back_btn = gtk::Button::builder().icon_name("go-previous-symbolic").tooltip_text(t("Back")).css_classes(["square-button", "small"]).valign(gtk::Align::Center).build();
         normal.append(&back_btn);
         let wordmark = gtk::Label::builder().label("FilesCtrl").css_classes(["wordmark"]).hexpand(true).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).build();
@@ -272,12 +272,14 @@ impl Browser {
         sel_box.add_css_class("selection-bar");
         let sel_count = gtk::Label::builder().css_classes(["selection-count"]).hexpand(true).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).build();
         let selwrap = hbox(0);
-        selwrap.add_css_class("top-bar");
+        selwrap.add_css_class("browser-top");
+        selwrap.add_css_class("wide");
         selwrap.append(&sel_box);
         sel_box.set_hexpand(true);
         bar_stack.add_named(&selwrap, Some("select"));
         let search_row = hbox(10);
-        search_row.add_css_class("top-bar");
+        search_row.add_css_class("browser-top");
+        search_row.add_css_class("wide");
         let search_entry = gtk::SearchEntry::builder().placeholder_text(t("Filter, or search subfolders")).hexpand(true).build();
         bar_stack.add_named(&search_row, Some("search"));
         root.append(&bar_stack);

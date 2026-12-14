@@ -86,7 +86,13 @@ progressbar > trough > progress { background: var(--accent-bg-color); }
 .speed-button { min-height: 44px; padding: 0 14px; font-weight: 600; }
 
 /* FilesCtrl: the browser */
-.top-bar { padding: 10px 10px 4px 12px; min-height: 52px; }
+/* "browser-top", not "top-bar": libadwaita gives every toolbar view's top bar slot that class, so a rule
+   on .top-bar indented every sub screen's bar a second time. Wordmark 20 in, profile 16 from the right
+   (CtrlTopBar: start 20, end 16). */
+.browser-top { padding: 10px 16px 4px 12px; min-height: 52px; }
+.browser-top.wide { padding-left: 16px; }
+/* The Places tab's bar lines up with the browser's: with the header bar's own 6, wordmark 20, profile 16. */
+headerbar.places-top { padding: 10px 10px 4px 6px; min-height: 52px; background: var(--window-bg-color); box-shadow: none; }
 /* CtrlWordmark: "FilesCtrl", titleSmall in the muted tone. */
 .wordmark { font-weight: 600; font-size: 14px; letter-spacing: 0; color: var(--ctrl-muted); margin-left: 8px; }
 .bar-button { min-width: 40px; min-height: 40px; padding: 0; border-radius: 12px; color: var(--window-fg-color); }
@@ -176,7 +182,7 @@ popover.ctrl-menu > contents { padding: 6px; border-radius: 18px; }
 /* CtrlType.BigNumber: 64, bold, tight. */
 .big-number { font-size: 64px; font-weight: 700; letter-spacing: -3.2px; }
 .big-unit { font-size: 24px; font-weight: 700; margin-bottom: 10px; }
-.place-line { margin: 0 12px 0 20px; border-top: 1px solid var(--ctrl-divider); min-height: 60px; }
+.place-line { margin: 0 20px 0 20px; border-top: 1px solid var(--ctrl-divider); min-height: 60px; }
 .place-button { padding: 10px 0; border-radius: 0; }
 /* CtrlChip: mono, semibold, a thin edge in the highest tone, fully round. */
 .proto-chip { font-family: monospace; font-weight: 600; font-size: 12px; border: 1px solid var(--ctrl-pin-empty); color: var(--window-fg-color); border-radius: 999px; padding: 4px 8px; min-width: 28px; min-height: 20px; }
@@ -200,8 +206,8 @@ popover.ctrl-menu > contents { padding: 6px; border-radius: 18px; }
 .outline-button.small { min-height: 36px; }
 .square-button.accent-button { background: var(--accent-bg-color); color: var(--accent-fg-color); border: none; min-width: 56px; min-height: 56px; border-radius: 18px; }
 .bar-button { min-width: 36px; min-height: 40px; }
-.top-bar .profile-button { min-width: 40px; min-height: 40px; }
-.top-bar .square-button.small { min-width: 36px; }
+.browser-top .profile-button { min-width: 40px; min-height: 40px; }
+.browser-top .square-button.small { min-width: 36px; }
 
 /* Easter egg (1.21): a folder called "secret" gets a padlock that wiggles now and then: still for most
    of 2.4 s, then three quick wiggles of 14 degrees. */
@@ -220,8 +226,10 @@ image.secret-lock { animation: secret-wiggle 2400ms ease-in-out infinite; }
 
 /* Sub screen top bars (CtrlBackBar): a 44 square back button with a thin edge, the title on the left in
    bold (20), a mono subtitle under it. */
-headerbar.ctrl-backbar { padding: 12px 12px 8px 16px; min-height: 48px; background: var(--window-bg-color); box-shadow: none; }
-headerbar.ctrl-backbar .square-button { margin-right: 14px; }
+/* A header bar adds 6 of its own on each side: the back square lands 16 from the left edge and the last
+   action 12 from the right, as CtrlBackBar has them. */
+headerbar.ctrl-backbar { padding: 12px 6px 8px 10px; min-height: 48px; background: var(--window-bg-color); box-shadow: none; }
+headerbar.ctrl-backbar .start > .square-button { margin-right: 14px; }
 headerbar.ctrl-backbar .square-button image { -gtk-icon-size: 20px; }
 .back-title { font-size: 20px; font-weight: 700; letter-spacing: -0.2px; }
 .back-sub { font-family: monospace; font-size: 12px; color: var(--ctrl-muted); }

@@ -182,7 +182,7 @@ pub fn view(win: &Window) -> gtk::Widget {
     let sc = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).child(&adw::Clamp::builder().maximum_size(720).child(&col).build()).build();
     sc.add_css_class("tab-content");
     let tv = adw::ToolbarView::new();
-    let hb = adw::HeaderBar::builder().show_title(false).show_end_title_buttons(false).show_start_title_buttons(false).build();
+    let hb = adw::HeaderBar::builder().show_title(false).show_end_title_buttons(false).show_start_title_buttons(false).css_classes(["places-top"]).build();
     hb.pack_start(&gtk::Label::builder().label("FilesCtrl").css_classes(["wordmark"]).build());
     hb.pack_end(&crate::ui::home::profile_button(win));
     tv.add_top_bar(&hb);
