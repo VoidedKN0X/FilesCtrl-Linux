@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.vknxworks.FilesCtrl</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <name>FilesCtrl</name>
+  <summary>File manager that opens your network shares: NFS, SMB, SFTP, FTP and WebDAV</summary>
+  <summary xml:lang="nl">Bestandsbeheer dat je netwerkshares opent: NFS, SMB, SFTP, FTP en WebDAV</summary>
+  <summary xml:lang="fr">Gestionnaire de fichiers qui ouvre vos partages réseau : NFS, SMB, SFTP, FTP et WebDAV</summary>
+  <summary xml:lang="de">Dateimanager, der deine Netzwerkfreigaben öffnet: NFS, SMB, SFTP, FTP und WebDAV</summary>
+  <developer id="com.vknxworks">
+    <name>VKNXWorks</name>
+  </developer>
+  <description>
+    <p>FilesCtrl is a file manager that opens your network shares: NFS, SMB, SFTP, FTP/FTPS and WebDAV are built in, with archives opened like folders, Cryptomator vaults, one-way sync and a storage analyser.</p>
+    <p>It is the Linux port of FilesCtrl for Android, written natively in Rust with GTK 4 and libadwaita.</p>
+    <ul>
+      <li>Local storage, SD cards, USB drives and MTP devices</li>
+      <li>NFS, SMB, SFTP (with jump hosts), FTP/FTPS and WebDAV servers, with checked host keys and certificates</li>
+      <li>Copy, move, rename and delete in the background, with a transfers list</li>
+      <li>One-way folder sync with a dry run</li>
+      <li>Storage analyser and batch rename</li>
+      <li>Archives (ZIP, 7z, RAR, TAR, ISO and more) opened like folders, and compression with AES</li>
+      <li>Cryptomator vaults</li>
+      <li>Tabs, picture and PDF viewers, a text editor and checksums</li>
+      <li>App lock, in English, Dutch, French and German</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">com.vknxworks.FilesCtrl.desktop</launchable>
+  <url type="homepage">https://github.com/VoidedKN0X/FilesCtrl-Linux</url>
+  <url type="bugtracker">https://github.com/VoidedKN0X/FilesCtrl-Linux/issues</url>
+  <url type="vcs-browser">https://github.com/VoidedKN0X/FilesCtrl-Linux</url>
+  <categories>
+    <category>System</category>
+    <category>FileTools</category>
+    <category>FileManager</category>
+    <category>Utility</category>
+  </categories>
+  <provides>
+    <binary>filesctrl</binary>
+  </provides>
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <supports>
+    <control>touch</control>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </supports>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="1.0.3" date="2026-12-15">
+      <description>
+        <p>Full review: memory leaks fixed, lower idle battery use, smoother scrolling with the Android blur, text grows with the system text size, no keyboard popping up on page open, a "Run in the background" switch where the app can run in the background, translations and dates in your language, and many smaller look and stability fixes.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/FilesCtrl-Linux/releases/tag/v1.0.3</url>
+    </release>
+    <release version="1.0.2" date="2026-12-14">
+      <description>
+        <p>Screens line up with the Android app: content and top bars 20 px from both edges, no doubled top bar padding.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/FilesCtrl-Linux/releases/tag/v1.0.2</url>
+    </release>
+    <release version="1.0.1" date="2026-12-14">
+      <description>
+        <p>Matches FilesCtrl for Android 1.21: the Ctrl Tonal look (colours from one tone, colour from the system accent by default, floating tab bar, new Places ring, Android-style top bars), the new app icon, system fonts and the 1.21 easter egg.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/FilesCtrl-Linux/releases/tag/v1.0.1</url>
+    </release>
+    <release version="1.0.0" date="2026-12-14">
+      <description>
+        <p>First release.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/FilesCtrl-Linux/releases/tag/v1.0.0</url>
+    </release>
+  </releases>
+</component>
