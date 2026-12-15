@@ -27,11 +27,11 @@ button.suggested-action { background: var(--ctrl-strong); color: var(--ctrl-on-s
 progressbar > trough { background: var(--ctrl-track); }
 progressbar > trough > progress { background: var(--accent-bg-color); }
 
-/* The floating tab bar (CtrlBottomBar): a pill only as wide as its tabs, 60 tall, 28 above the bottom,
+/* The floating tab bar (CtrlBottomBar): a pill only as wide as its tabs, 60 tall, 12 above the bottom,
    in the bar tone (42% see-through, unblurred like Android FilesCtrl's; solid with "Reduce transparency") with a thin
    edge and a soft shadow. */
 .ctrl-tabbar {
-  margin: 0 20px 28px 20px;
+  margin: 0 20px 12px 20px;
   padding: 0 6px;
   min-height: 60px;
   border-radius: 999px;
@@ -42,7 +42,7 @@ progressbar > trough > progress { background: var(--accent-bg-color); }
 .ctrl-tab { min-width: 48px; min-height: 48px; padding: 0; margin: 6px 0; border-radius: 999px; background: transparent; color: var(--ctrl-muted); box-shadow: none; transition: background 200ms, color 200ms; }
 .ctrl-tab.selected { background: var(--ctrl-tab-fill); color: var(--ctrl-tab-ink); padding: 0 18px; }
 .ctrl-tab-label { font-weight: 600; font-size: 10.5pt; }
-.tab-content > viewport > clamp > box { margin-bottom: 96px; }
+.tab-content > viewport > clamp > box { margin-bottom: 80px; }
 
 /* Shared Ctrl pieces */
 
@@ -124,7 +124,7 @@ progressbar.load-progress { margin: 0 20px; }
 progressbar.load-progress trough, progressbar.load-progress progress { min-height: 3px; border-radius: 2px; }
 progressbar.load-progress progress { background: var(--accent-bg-color); }
 .vault-banner { background: var(--card-bg-color); border-radius: 28px; padding: 12px 16px; margin: 8px 12px; }
-.file-list, .file-grid { background: transparent; padding-bottom: 120px; }
+.file-list, .file-grid { background: transparent; padding-bottom: 104px; }
 .file-list > row { padding: 0; background: transparent; }
 .file-list > row:hover { background: alpha(var(--window-fg-color), 0.04); }
 .file-row { min-height: 60px; padding: 8px 4px 8px 20px; border-top: 1px solid var(--ctrl-divider); }
@@ -156,11 +156,11 @@ progressbar.load-progress progress { background: var(--accent-bg-color); }
 .file-grid > child { padding: 5px; background: transparent; }
 .file-card { background: var(--card-bg-color); border-radius: 22px; padding: 10px; }
 .file-card.selected { background: alpha(var(--accent-bg-color), 0.14); border-color: var(--accent-color); }
-.fab-area { margin: 0 20px 104px 0; }
+.fab-area { margin: 0 20px 88px 0; }
 .fab { min-width: 56px; min-height: 56px; border-radius: 18px; background: var(--accent-bg-color); color: var(--accent-fg-color); padding: 0; }
 .dial-label { background: var(--card-bg-color); border: 1px solid var(--ctrl-border); border-radius: 8px; padding: 6px 12px; font-weight: 500; }
 .dial-button { min-width: 44px; min-height: 44px; border-radius: 14px; background: var(--card-bg-color); border: 1px solid var(--ctrl-border); padding: 0; margin-right: 6px; }
-.paste-bar { background: var(--card-bg-color); border-radius: 28px; padding: 6px 8px 6px 16px; margin: 0 20px 100px 20px; }
+.paste-bar { background: var(--card-bg-color); border-radius: 28px; padding: 6px 8px 6px 16px; margin: 0 20px 84px 20px; }
 .paste-title { font-weight: 500; }
 .deep-label { margin: 10px 20px; }
 /* Menus */
@@ -173,7 +173,7 @@ popover.ctrl-menu > contents { padding: 6px; border-radius: 18px; }
 .fingerprint { background: var(--ctrl-raised); border-radius: 12px; padding: 10px 12px; }
 .mono-sub .subtitle, .property.mono-sub .subtitle { font-family: monospace; font-size: 9pt; }
 /* Places */
-.places { margin-bottom: 120px; }
+.places { margin-bottom: 104px; }
 .tab-head { padding: 8px 20px 8px 20px; }
 
 /* CtrlHeroCard: no box, the label row over the ring. */
