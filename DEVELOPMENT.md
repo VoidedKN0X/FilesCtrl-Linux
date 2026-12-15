@@ -43,3 +43,10 @@ memory, threads and file descriptors over 10 minutes. `FILESCTRL_TEST_FONT=1.25`
 scales text like the system's text size and prints `TEST overflow` lines for anything wider than the
 window. `CTRL_TEST_RELEASE=1` reports whether closed screens are freed (release.rs; `=0` keeps their
 handlers).
+
+## Releases
+
+Releases are built by GitHub Actions, not on the PC (`.github/workflows/ci.yml`): bump `version` in
+`Cargo.toml`, write the release note as the commit message's body, push to main. The tests run first;
+then `scripts/make-release.sh` builds the tarball natively on aarch64 in Alpine edge, and the release is
+published with the tarball, its SHA-256 and a build attestation.
