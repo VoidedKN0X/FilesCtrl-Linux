@@ -11,6 +11,14 @@ folders, Cryptomator vaults, one-way sync and a storage analyser.
 
 Part of the Ctrl series by VKNXWorks.
 
+## Screenshots
+
+<p>
+  <img src="data/screenshots/1-files.png" width="200" alt="Your files">
+  <img src="data/screenshots/2-picture-viewer.png" width="200" alt="The built-in picture viewer">
+  <img src="data/screenshots/3-settings.png" width="200" alt="Settings">
+</p>
+
 ## Features
 
 - **Local storage:** your home folder ("Internal storage"), SD cards and USB drives the system mounts,
