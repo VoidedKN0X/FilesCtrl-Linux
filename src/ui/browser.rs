@@ -1331,6 +1331,9 @@ impl Browser {
             b.loading.set(false);
             b.loaded_once.set(true);
             b.progress.set_visible(false);
+            // Out of pulse mode: a hidden bar that pulsed keeps its animation (and the frame clock,
+            // 60 wake-ups a second) running until it gets a fraction.
+            b.progress.set_fraction(0.0);
             match res {
                 Ok((list, sp)) => {
                     let names: HashSet<String> = list.iter().map(|e| e.path.clone()).collect();

@@ -116,15 +116,23 @@ fn ring(frac: f64, free: &str) -> gtk::Overlay {
             let _ = cr.stroke();
         }
     });
-    // Fills up like the Android ring (tween 900 ms).
-    let a2 = area.clone();
-    let begin = std::time::Instant::now();
-    area.add_tick_callback(move |_, _| {
-        let p = (begin.elapsed().as_secs_f64() / 0.9).min(1.0);
-        let eased = 1.0 - (1.0 - p).powi(3);
-        shown.set(target * eased);
-        a2.queue_draw();
-        if p >= 1.0 { gtk::glib::ControlFlow::Break } else { gtk::glib::ControlFlow::Continue }
+    // Fills up like the Android ring (tween 900 ms), once it's on screen. (A tick callback added to a
+    // hidden ring would keep the frame clock running at 60 Hz without ever being called.)
+    let started = std::rc::Rc::new(std::cell::Cell::new(false));
+    area.connect_map(move |a| {
+        if started.replace(true) {
+            return;
+        }
+        let a2 = a.clone();
+        let shown = shown.clone();
+        let begin = std::time::Instant::now();
+        a.add_tick_callback(move |_, _| {
+            let p = (begin.elapsed().as_secs_f64() / 0.9).min(1.0);
+            let eased = 1.0 - (1.0 - p).powi(3);
+            shown.set(target * eased);
+            a2.queue_draw();
+            if p >= 1.0 { gtk::glib::ControlFlow::Break } else { gtk::glib::ControlFlow::Continue }
+        });
     });
     let o = gtk::Overlay::new();
     o.set_child(Some(&glow));
