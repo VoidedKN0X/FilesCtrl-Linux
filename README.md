@@ -118,7 +118,7 @@ On the phone (postmarketOS / Alpine edge with Phosh), the libraries FilesCtrl us
 already; to be sure:
 
 ```sh
-sudo apk add gtk4.0 libadwaita gnome-keyring gvfs gvfs-smb gvfs-dav gvfs-ftp gvfs-mtp libnfs libssh libarchive poppler-glib glycin-loaders-all gst-plugins-base gst-plugins-good
+sudo apk add gtk4.0 libadwaita gnome-keyring gvfs gvfs-smb gvfs-dav gvfs-mtp libnfs libssh libarchive poppler-glib glycin-loaders-all gst-plugins-base gst-plugins-good
 ```
 
 Then download `FilesCtrl-Linux-<version>-aarch64-alpine.tar.gz` from the releases page, and:

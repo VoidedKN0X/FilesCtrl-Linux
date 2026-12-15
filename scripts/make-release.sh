@@ -14,7 +14,7 @@ cat > "$R/install.sh" <<'INST'
 # Installs FilesCtrl for the current user (no root). Run on the phone:  sh install.sh
 # Needs GTK, libadwaita, the keyring, gvfs, glycin's image loaders, poppler, GStreamer and the
 # libraries for NFS, SFTP and archives (most are on Phosh already):
-#   sudo apk add gtk4.0 libadwaita gnome-keyring gvfs gvfs-smb gvfs-dav gvfs-ftp gvfs-mtp libnfs libssh libarchive poppler-glib glycin-loaders-all gst-plugins-base gst-plugins-good
+#   sudo apk add gtk4.0 libadwaita gnome-keyring gvfs gvfs-smb gvfs-dav gvfs-mtp libnfs libssh libarchive poppler-glib glycin-loaders-all gst-plugins-base gst-plugins-good
 set -eu
 cd "$(dirname "$0")"
 mkdir -p ~/.local/bin ~/.local/share/applications ~/.local/share/icons/hicolor/256x256/apps
