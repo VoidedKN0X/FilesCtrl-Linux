@@ -2,6 +2,8 @@
 pub mod actions;
 pub mod analyser;
 pub mod batch;
+// Only for the ring's glow radius (glow.rs): FilesCtrl's tab bar isn't blurred, as on Android.
+#[allow(dead_code)]
 pub mod blurbar;
 pub mod browser;
 pub mod checksum;
@@ -24,3 +26,6 @@ pub mod util;
 pub mod widgets;
 pub mod window;
 pub mod you;
+pub mod release;
+#[cfg(feature = "testhooks")]
+pub mod soak;

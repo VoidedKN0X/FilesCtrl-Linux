@@ -170,7 +170,16 @@ pub fn conflicts(win: &Window, names: &[String], on: Rc<dyn Fn(Conflict)>) {
                 ch.set(c);
             }
         });
-        let row = adw::ActionRow::builder().title(text).activatable_widget(&check).build();
+        let row = adw::ActionRow::builder().title(text).activatable(true).build();
+        // The row toggles it itself instead of through activatable-widget: the row disconnects that
+        // widget's handlers by id when it goes, after release.rs dropped them (a GLib-CRITICAL).
+        let c2 = check.downgrade();
+        row.connect_activated(move |_| {
+            // One of a group (a radio): picks it.
+            if let Some(c) = c2.upgrade() {
+                c.set_active(true);
+            }
+        });
         row.set_title_lines(0);
         row.add_prefix(&check);
         lb.append(&row);
@@ -217,7 +226,16 @@ pub fn compress(win: &Window, base: &str, on: Rc<dyn Fn(String, archive::Format,
                 pb.set_visible(fmt.passwords());
             }
         });
-        let row = adw::ActionRow::builder().title(fmt.label()).subtitle(fmt.hint()).activatable_widget(&check).build();
+        let row = adw::ActionRow::builder().title(fmt.label()).subtitle(fmt.hint()).activatable(true).build();
+        // The row toggles it itself instead of through activatable-widget: the row disconnects that
+        // widget's handlers by id when it goes, after release.rs dropped them (a GLib-CRITICAL).
+        let c2 = check.downgrade();
+        row.connect_activated(move |_| {
+            // One of a group (a radio): picks it.
+            if let Some(c) = c2.upgrade() {
+                c.set_active(true);
+            }
+        });
         row.add_prefix(&check);
         lb.append(&row);
     }

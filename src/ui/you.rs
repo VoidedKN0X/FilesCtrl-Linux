@@ -117,5 +117,5 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     // CtrlBackBar with no title and a close button; "Profile" is the first section label.
     tv.add_top_bar(&BackBar::with_icon("", None, "window-close-symbolic", t("Close"), None).hb);
     tv.set_content(Some(&scrolled(&col)));
-    adw::NavigationPage::builder().title(t("You")).tag("you").child(&tv).build()
+    adw::NavigationPage::builder().title(t("You")).child(&tv).build()
 }

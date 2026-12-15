@@ -77,13 +77,14 @@ pub fn send_changed(l: Location) {
 /// [f] runs on every event like [e] (same kind; any data) while [w] is alive (main thread).
 pub fn on(e: Event, w: &impl IsA<gtk::Widget>, f: impl Fn(&Event) + 'static) {
     let weak = w.downgrade();
+    // The widget keeps f (it goes with the widget's screen, release.rs); the list only a weak
+    // reference, so a closed screen's closures (and everything they hold) don't stay behind.
+    let f = crate::ui::release::tie(w, std::rc::Rc::new(f) as std::rc::Rc<dyn Fn(&Event)>);
     LISTENERS.with(|l| {
         l.borrow_mut().push((
             e.kind(),
             Box::new(move |ev| {
-                if weak.upgrade().is_none() {
-                    return false;
-                }
+                let (Some(_), Some(f)) = (weak.upgrade(), f.upgrade()) else { return false };
                 f(ev);
                 true
             }),

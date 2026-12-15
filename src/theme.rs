@@ -142,7 +142,7 @@ thread_local! {
     static CHOICE: RefCell<String> = const { RefCell::new(String::new()) };
     static PROVIDER: RefCell<Option<gtk::CssProvider>> = const { RefCell::new(None) };
     static CURRENT: Cell<Option<Palette>> = const { Cell::new(None) };
-    static LISTENERS: RefCell<Vec<Box<dyn Fn()>>> = const { RefCell::new(Vec::new()) };
+    static LISTENERS: RefCell<Vec<std::rc::Rc<dyn Fn()>>> = const { RefCell::new(Vec::new()) };
 }
 
 /// The seed: the system accent when "Colour from wallpaper" is on and the desktop has one.
@@ -162,7 +162,7 @@ pub fn palette() -> Palette {
 
 /// Runs [f] whenever the palette changes (light/dark, accent, options).
 pub fn on_change(f: impl Fn() + 'static) {
-    LISTENERS.with(|l| l.borrow_mut().push(Box::new(f)));
+    LISTENERS.with(|l| l.borrow_mut().push(std::rc::Rc::new(f)));
 }
 
 /// The CSS variables of the current look.
@@ -274,7 +274,9 @@ fn load_palette() {
         gtk::style_context_add_provider_for_display(&display, &provider, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION - 1);
         p.replace(Some(provider));
     });
-    LISTENERS.with(|l| l.borrow().iter().for_each(|f| f()));
+    // From a copy: a listener may add another.
+    let list = LISTENERS.with(|l| l.borrow().clone());
+    list.iter().for_each(|f| f());
 }
 
 /// Call once at startup with the GResource prefix holding the CSS rules.

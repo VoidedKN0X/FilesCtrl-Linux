@@ -73,7 +73,7 @@ pub fn open(win: &Window, entries: Vec<FileEntry>, index: usize) {
     bottom.set_valign(gtk::Align::End);
     root.add_overlay(&bottom);
 
-    let page = adw::NavigationPage::builder().title(&entries[index].name).tag("image").child(&root).build();
+    let page = adw::NavigationPage::builder().title(&entries[index].name).child(&root).build();
     {
         let p = page.clone();
         back.connect_clicked(move |_| {

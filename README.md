@@ -105,10 +105,10 @@ Part of the Ctrl series by VKNXWorks.
 - **Ctrl Tonal look**, as in FilesCtrl 1.21 for Android: every screen built from deep tones of one colour
   family (soft light ones in light mode), cards and settings lists as solid rounded blocks one tone above
   the background with icons in small tiles, the storage ring on Places, and the floating pill tab bar
-  (see-through in the bar tone over a blur of what scrolls under it; the selected tab on a soft accent pill with its name). Dark and light
+  (see-through in the bar tone, unblurred as on Android; the selected tab on a soft accent pill with its name). Dark and light
   follow Phosh's dark-style setting or your choice (System, Light, Dark, Black). **Colour from wallpaper**
   (on by default) takes the tones from the phone's accent colour, otherwise from FilesCtrl's sky blue;
-  **Reduce transparency** makes the tab bar solid and blurs nothing. Switches tick through feedbackd. The system fonts only
+  **Reduce transparency** makes the tab bar solid. Switches tick through feedbackd. The system fonts only
   (the phone's monospace font for sizes, paths and labels)
 - **A hidden easter egg**: a folder called "secret" gets a wiggling padlock
 

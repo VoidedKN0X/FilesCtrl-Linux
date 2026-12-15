@@ -3,13 +3,13 @@
 /* Shapes: cards and grouped lists 28 (Island), hero 30, controls 14, fields 16, dialogs 30, menus 16. */
 .card, list.boxed-list, .boxed-list { border-radius: 28px; background: var(--card-bg-color); border: none; box-shadow: none; }
 list.boxed-list > row { border-color: var(--ctrl-divider); }
-button:not(.circular):not(.flat):not(.pill):not(.chip):not(.key):not(.pkey):not(.ctrl-tab) { border-radius: 14px; }
+button:not(.circular):not(.flat):not(.pill):not(.chip):not(.key):not(.pkey):not(.ctrl-tab):not(.accent-button):not(.add-network):not(.bar-button):not(.chip-toggle):not(.crumb):not(.dial-button):not(.fab):not(.ink-button):not(.menu-entry):not(.outline-button):not(.pill-button):not(.pin-key):not(.place-button):not(.place-row):not(.plan-group):not(.profile-button):not(.row-menu):not(.square-button):not(.tab-add):not(.tab-close) { border-radius: 14px; }
 entry, .entry { border-radius: 16px; }
 .dim-label, .caption-muted { color: var(--ctrl-muted); opacity: 1; }
 .accent-icon, .accent-text { color: var(--accent-color); }
 /* Settings groups (SettingsKit.Group): the label 16 in from the card's edge, the footer too. */
 preferencesgroup.ctrl-group > box > box.header { margin-left: 16px; margin-right: 16px; }
-preferencesgroup.ctrl-group > box > box.header label { font-family: monospace; font-weight: 400; font-size: 11px; letter-spacing: 0; color: var(--ctrl-muted); }
+preferencesgroup.ctrl-group > box > box.header label { font-family: monospace; font-weight: 400; font-size: 8.25pt; letter-spacing: 0; color: var(--ctrl-muted); }
 preferencesgroup > box > label.caption, preferencesgroup > box > box > label.caption { margin-left: 16px; }
 /* Row icons in small rounded tiles (GroupRow: 36, corners 12, icon 18). */
 image.row-tile { min-width: 36px; min-height: 36px; border-radius: 12px; background: var(--ctrl-raised); -gtk-icon-size: 18px; color: alpha(var(--window-fg-color), 0.85); margin-right: 2px; }
@@ -28,7 +28,7 @@ progressbar > trough { background: var(--ctrl-track); }
 progressbar > trough > progress { background: var(--accent-bg-color); }
 
 /* The floating tab bar (CtrlBottomBar): a pill only as wide as its tabs, 60 tall, 28 above the bottom,
-   in the bar tone (42% see-through over a blur of the page, solid with "Reduce transparency") with a thin
+   in the bar tone (42% see-through, unblurred like Android FilesCtrl's; solid with "Reduce transparency") with a thin
    edge and a soft shadow. */
 .ctrl-tabbar {
   margin: 0 20px 28px 20px;
@@ -39,22 +39,20 @@ progressbar > trough > progress { background: var(--accent-bg-color); }
   border: 1px solid var(--ctrl-bar-edge);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
 }
-/* No blur (slow frames, the cairo renderer): the solid bar. */
-.ctrl-tabbar.solid { background: var(--ctrl-highest); }
 .ctrl-tab { min-width: 48px; min-height: 48px; padding: 0; margin: 6px 0; border-radius: 999px; background: transparent; color: var(--ctrl-muted); box-shadow: none; transition: background 200ms, color 200ms; }
 .ctrl-tab.selected { background: var(--ctrl-tab-fill); color: var(--ctrl-tab-ink); padding: 0 18px; }
-.ctrl-tab-label { font-weight: 600; font-size: 14px; }
+.ctrl-tab-label { font-weight: 600; font-size: 10.5pt; }
 .tab-content > viewport > clamp > box { margin-bottom: 96px; }
 
 /* Shared Ctrl pieces */
 
 /* TabTitle: headlineSmall, semibold. */
-.tab-title { font-size: 24px; font-weight: 600; }
+.tab-title { font-size: 18pt; font-weight: 600; }
 /* Section labels (CtrlType.Label): the system monospace font, 11, upper case. */
-.ctrl-label { font-family: monospace; font-weight: 400; font-size: 11px; letter-spacing: 0; color: var(--ctrl-muted); }
+.ctrl-label { font-family: monospace; font-weight: 400; font-size: 8.25pt; letter-spacing: 0; color: var(--ctrl-muted); }
 .ctrl-label.strong { font-weight: 600; color: var(--window-fg-color); }
-.mono { font-family: monospace; font-size: 12px; }
-.mono-strong { font-family: monospace; font-size: 12px; font-weight: 600; }
+.mono { font-family: monospace; font-size: 9pt; }
+.mono-strong { font-family: monospace; font-size: 9pt; font-weight: 600; }
 .profile-button { min-width: 44px; min-height: 44px; padding: 0; border-radius: 14px; background: var(--card-bg-color); border: 1px solid var(--ctrl-border); }
 .profile-badge { min-width: 10px; min-height: 10px; border-radius: 4px; background: var(--accent-bg-color); margin: 2px; }
 .accent-button { background: var(--ctrl-strong); color: var(--ctrl-on-strong); min-height: 48px; font-weight: 600; border-radius: 999px; }
@@ -74,8 +72,8 @@ progressbar > trough > progress { background: var(--accent-bg-color); }
 .lock-badge { border-radius: 24px; background: var(--accent-bg-color); color: var(--accent-fg-color); min-width: 72px; min-height: 72px; }
 .pin-dots { color: var(--window-fg-color); }
 .brand { font-weight: 700; font-size: 0.75em; letter-spacing: 2px; color: var(--ctrl-muted); }
-.pin-dots { font-size: 28px; letter-spacing: 8px; }
-.pin-key { min-width: 72px; min-height: 56px; font-size: 22px; border-radius: 999px; }
+.pin-dots { font-size: 21pt; letter-spacing: 8px; }
+.pin-key { min-width: 72px; min-height: 56px; font-size: 16.5pt; border-radius: 999px; }
 
 
 /* The viewer */
@@ -97,16 +95,16 @@ progressbar > trough > progress { background: var(--accent-bg-color); }
 /* The Places tab's bar lines up with the browser's: with the header bar's own 6, wordmark 20, profile 16. */
 headerbar.places-top { padding: 10px 10px 4px 6px; min-height: 52px; background: var(--window-bg-color); box-shadow: none; }
 /* CtrlWordmark: "FilesCtrl", titleSmall in the muted tone. */
-.wordmark { font-weight: 600; font-size: 14px; letter-spacing: 0; color: var(--ctrl-muted); margin-left: 8px; }
+.wordmark { font-weight: 600; font-size: 10.5pt; letter-spacing: 0; color: var(--ctrl-muted); margin-left: 8px; }
 .bar-button { min-width: 40px; min-height: 40px; padding: 0; border-radius: 12px; color: var(--window-fg-color); }
-.badge { background: var(--accent-bg-color); color: var(--accent-fg-color); border-radius: 999px; font-size: 10px; font-weight: 700; min-width: 16px; min-height: 16px; padding: 0 4px; margin: 2px; }
+.badge { background: var(--accent-bg-color); color: var(--accent-fg-color); border-radius: 999px; font-size: 7.5pt; font-weight: 700; min-width: 16px; min-height: 16px; padding: 0 4px; margin: 2px; }
 .selection-bar { background: var(--accent-bg-color); border-radius: 22px; min-height: 56px; padding: 0 6px; }
 .selection-bar, .selection-bar label, .selection-bar button { color: var(--accent-fg-color); }
-.selection-count { font-family: monospace; font-weight: 600; font-size: 13px; margin-left: 4px; }
+.selection-count { font-family: monospace; font-weight: 600; font-size: 9.75pt; margin-left: 4px; }
 .ink-button { min-width: 42px; min-height: 42px; padding: 0; border-radius: 12px; }
 .folder-head { padding: 10px 20px 0 20px; }
 /* CtrlType.PageTitle: a folder or page name, 30, bold, tight. */
-.page-title { font-size: 30px; font-weight: 700; letter-spacing: -0.9px; }
+.page-title { font-size: 22.5pt; font-weight: 700; letter-spacing: -0.9px; }
 .tab-strip { padding: 6px 12px 0 12px; }
 /* Browser tabs (BrowserPanes.kt): surface with a thin edge; the selected one raised, or in the accent in
    the pane last touched. */
@@ -115,13 +113,13 @@ headerbar.places-top { padding: 10px 10px 4px 6px; min-height: 52px; background:
 .tab-chip.active .tab-label { font-weight: 600; }
 .tab-strip.focused .tab-chip.active { background: var(--accent-bg-color); }
 .tab-strip.focused .tab-chip.active button { color: var(--accent-fg-color); }
-.tab-label { font-family: monospace; font-size: 12px; min-height: 32px; padding: 0 6px; font-weight: 400; }
+.tab-label { font-family: monospace; font-size: 9pt; min-height: 32px; padding: 0 6px; font-weight: 400; }
 .tab-close, .tab-add { min-width: 28px; min-height: 28px; padding: 0; border-radius: 999px; }
 .crumbs { min-height: 40px; }
 .crumbs > viewport > box { padding: 0 14px; }
-.crumb { font-family: monospace; font-size: 12px; color: var(--ctrl-muted); padding: 4px 6px; min-height: 32px; border-radius: 8px; }
+.crumb { font-family: monospace; font-size: 9pt; color: var(--ctrl-muted); padding: 4px 6px; min-height: 32px; border-radius: 8px; }
 .crumb.current { color: var(--window-fg-color); font-weight: 600; }
-.crumb-sep { color: var(--accent-color); font-weight: 600; font-family: monospace; font-size: 12px; }
+.crumb-sep { color: var(--accent-color); font-weight: 600; font-family: monospace; font-size: 9pt; }
 progressbar.load-progress { margin: 0 20px; }
 progressbar.load-progress trough, progressbar.load-progress progress { min-height: 3px; border-radius: 2px; }
 progressbar.load-progress progress { background: var(--accent-bg-color); }
@@ -151,9 +149,9 @@ progressbar.load-progress progress { background: var(--accent-bg-color); }
 .kind-other { background: alpha(var(--ctrl-muted), 0.14); color: var(--ctrl-muted); }
 .link-badge { background: var(--card-bg-color); border-radius: 999px; padding: 1px; color: var(--window-fg-color); }
 .file-name { font-weight: 500; }
-.file-name.small { font-size: 12px; }
+.file-name.small { font-size: 9pt; }
 .file-name.strong, .strong { font-weight: 600; }
-.file-meta { font-family: monospace; font-size: 11px; color: var(--ctrl-muted); }
+.file-meta { font-family: monospace; font-size: 8.25pt; color: var(--ctrl-muted); }
 .row-menu { min-width: 40px; min-height: 40px; padding: 0; color: var(--ctrl-muted); border-radius: 999px; }
 .file-grid > child { padding: 5px; background: transparent; }
 .file-card { background: var(--card-bg-color); border-radius: 22px; padding: 10px; }
@@ -173,7 +171,7 @@ popover.ctrl-menu > contents { padding: 6px; border-radius: 18px; }
 .field-caption { font-size: 0.85em; color: var(--ctrl-muted); margin: 0 4px; }
 .section-header { margin: 22px 20px 6px 20px; }
 .fingerprint { background: var(--ctrl-raised); border-radius: 12px; padding: 10px 12px; }
-.mono-sub .subtitle, .property.mono-sub .subtitle { font-family: monospace; font-size: 12px; }
+.mono-sub .subtitle, .property.mono-sub .subtitle { font-family: monospace; font-size: 9pt; }
 /* Places */
 .places { margin-bottom: 120px; }
 .tab-head { padding: 8px 20px 8px 20px; }
@@ -183,15 +181,15 @@ popover.ctrl-menu > contents { padding: 6px; border-radius: 18px; }
 .hero-button { margin: 8px 20px; padding: 0; background: transparent; }
 .ring-meta { margin-top: -6px; }
 /* CtrlType.BigNumber: 64, bold, tight. */
-.big-number { font-size: 64px; font-weight: 700; letter-spacing: -3.2px; }
-.big-unit { font-size: 24px; font-weight: 700; margin-bottom: 10px; }
+.big-number { font-size: 48pt; font-weight: 700; letter-spacing: -3.2px; }
+.big-unit { font-size: 18pt; font-weight: 700; margin-bottom: 10px; }
 .place-line { margin: 0 20px 0 20px; border-top: 1px solid var(--ctrl-divider); min-height: 60px; }
 .place-button { padding: 10px 0; border-radius: 0; }
 /* CtrlChip: mono, semibold, a thin edge in the highest tone, fully round. */
-.proto-chip { font-family: monospace; font-weight: 600; font-size: 12px; border: 1px solid var(--ctrl-pin-empty); color: var(--window-fg-color); border-radius: 999px; padding: 4px 8px; min-width: 28px; min-height: 20px; }
+.proto-chip { font-family: monospace; font-weight: 600; font-size: 9pt; border: 1px solid var(--ctrl-pin-empty); color: var(--window-fg-color); border-radius: 999px; padding: 4px 8px; min-width: 28px; min-height: 20px; }
 .status-dot { border-radius: 999px; background: var(--ctrl-inactive); min-width: 8px; min-height: 8px; }
 .status-dot.on { background: var(--accent-color); }
-.status-pill { font-family: monospace; font-weight: 400; font-size: 11px; letter-spacing: 1px; color: var(--accent-color); margin-left: 8px; }
+.status-pill { font-family: monospace; font-weight: 400; font-size: 8.25pt; letter-spacing: 1px; color: var(--accent-color); margin-left: 8px; }
 .add-network { margin: 10px 20px; min-height: 56px; padding: 0 20px; border-radius: 999px; }
 .unreadable-card { margin: 10px 20px; }
 /* The folder picker */
@@ -204,7 +202,7 @@ popover.ctrl-menu > contents { padding: 6px; border-radius: 18px; }
 .warning-row { background: alpha(var(--destructive-bg-color), 0.12); border-radius: 16px; padding: 12px 14px; }
 .result-ok { color: var(--accent-color); }
 .result-failed { color: var(--error-color); }
-.avatar-initials { font-size: 24px; font-weight: 700; color: var(--accent-fg-color); }
+.avatar-initials { font-size: 18pt; font-weight: 700; color: var(--accent-fg-color); }
 .destructive-icon { color: var(--destructive-color); }
 .outline-button.small { min-height: 36px; }
 .square-button.accent-button { background: var(--accent-bg-color); color: var(--accent-fg-color); border: none; min-width: 56px; min-height: 56px; border-radius: 18px; }
@@ -234,8 +232,6 @@ image.secret-lock { animation: secret-wiggle 2400ms ease-in-out infinite; }
 headerbar.ctrl-backbar { padding: 12px 6px 8px 10px; min-height: 48px; background: var(--window-bg-color); box-shadow: none; }
 headerbar.ctrl-backbar .start > .square-button { margin-right: 14px; }
 headerbar.ctrl-backbar .square-button image { -gtk-icon-size: 20px; }
-.back-title { font-size: 20px; font-weight: 700; letter-spacing: -0.2px; }
-.back-sub { font-family: monospace; font-size: 12px; color: var(--ctrl-muted); }
+.back-title { font-size: 15pt; font-weight: 700; letter-spacing: -0.2px; }
+.back-sub { font-family: monospace; font-size: 9pt; color: var(--ctrl-muted); }
 
-/* What the floating bar blurs lies on the page background (blurbar.rs), like Haze's backgroundColor. */
-.ctrl-blur-source { background-color: var(--window-bg-color); }

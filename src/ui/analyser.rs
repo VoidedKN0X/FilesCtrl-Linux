@@ -101,7 +101,7 @@ pub fn open(win: &Window, loc: Location) {
     let tv = adw::ToolbarView::new();
     tv.add_top_bar(&bar.hb);
     tv.set_content(Some(&scrolled(&body)));
-    let page = adw::NavigationPage::builder().title(t("Analyse storage")).tag("analyser").child(&tv).build();
+    let page = adw::NavigationPage::builder().title(t("Analyse storage")).child(&tv).build();
     let st = Rc::new(St { win: win.clone(), loc: loc.clone(), scan: RefCell::new(None), stack: RefCell::new(vec![vec![]]), view: Cell::new(View::Folders), body: body.clone(), sub: sub.clone() });
     sub.set_label(&crate::ui::browser::display_path(&loc));
     back_cell.replace(Some(st.clone()));

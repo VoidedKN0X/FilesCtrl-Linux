@@ -189,7 +189,7 @@ fn editor(win: &Window, src: Src) {
     let wt = crate::ui::widgets::BackBar::new(&name, None, Some(Box::new(|| {})));
     let hb = wt.hb.clone();
     tv.add_top_bar(&hb);
-    let page = adw::NavigationPage::builder().title(&name).tag("editor").child(&tv).build();
+    let page = adw::NavigationPage::builder().title(&name).child(&tv).build();
     tv.set_content(Some(&super::spinner()));
 
     // The bar's back button (it asks first when there are unsaved changes).
@@ -235,7 +235,15 @@ fn editor(win: &Window, src: Src) {
     };
     {
         let r = refresh.clone();
-        buffer.connect_changed(move |_| r());
+        let id = buffer.connect_changed(move |_| r());
+        // The buffer's handler holds the page (through refresh), and the page the buffer: drop the
+        // handler once the page is closed, or every opened file stays in memory (release.rs).
+        let (b, id) = (buffer.clone(), RefCell::new(Some(id)));
+        crate::ui::release::on_close(&page, move || {
+            if let Some(id) = id.take() {
+                b.disconnect(id);
+            }
+        });
     }
     {
         let v = view.clone();

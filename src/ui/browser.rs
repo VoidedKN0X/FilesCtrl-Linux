@@ -667,17 +667,19 @@ impl Browser {
             let menu = gtk::Button::builder().icon_name("view-more-symbolic").tooltip_text(t("Options")).css_classes(["flat", "row-menu"]).valign(gtk::Align::Center).build();
             row.append(&menu);
             li.set_child(Some(&row));
-            let (w2, li2) = (w.clone(), li.clone());
+            // The list item only weakly: it holds the row, so the row's handlers holding it kept
+            // every row ever made (list items are made anew as folders are opened again).
+            let (w2, li2) = (w.clone(), li.downgrade());
             menu.connect_clicked(move |btn| {
-                if let (Some(b), Some(e)) = (w2.upgrade(), li2.item().and_then(|o| entry_of(&o))) {
+                if let (Some(b), Some(e)) = (w2.upgrade(), li2.upgrade().and_then(|l| l.item()).and_then(|o| entry_of(&o))) {
                     b.item_menu(btn, &e, in_search);
                 }
             });
             // Long-press (or a tap on the icon) selects.
             let lp = gtk::GestureLongPress::new();
-            let (w2, li2) = (w.clone(), li.clone());
+            let (w2, li2) = (w.clone(), li.downgrade());
             lp.connect_pressed(move |g, _, _| {
-                if let (Some(b), Some(e)) = (w2.upgrade(), li2.item().and_then(|o| entry_of(&o))) {
+                if let (Some(b), Some(e)) = (w2.upgrade(), li2.upgrade().and_then(|l| l.item()).and_then(|o| entry_of(&o))) {
                     g.set_state(gtk::EventSequenceState::Claimed);
                     b.suppress_activate.set(glib::monotonic_time());
                     crate::app::haptic("button-pressed");
@@ -686,9 +688,9 @@ impl Browser {
             });
             row.add_controller(lp);
             let tap = gtk::GestureClick::new();
-            let (w2, li2) = (w.clone(), li.clone());
+            let (w2, li2) = (w.clone(), li.downgrade());
             tap.connect_released(move |g, _, _, _| {
-                if let (Some(b), Some(e)) = (w2.upgrade(), li2.item().and_then(|o| entry_of(&o))) {
+                if let (Some(b), Some(e)) = (w2.upgrade(), li2.upgrade().and_then(|l| l.item()).and_then(|o| entry_of(&o))) {
                     g.set_state(gtk::EventSequenceState::Claimed);
                     b.suppress_activate.set(glib::monotonic_time());
                     b.toggle(&e);
@@ -701,7 +703,13 @@ impl Browser {
         factory.connect_bind(move |_, li| {
             let li = li.downcast_ref::<gtk::ListItem>().expect("list item");
             if let Some(b) = w.upgrade() {
-                b.bound.borrow_mut().push((li.downgrade(), in_search));
+                let mut bound = b.bound.borrow_mut();
+                // Rows are bound again on every folder opened: keep the list to the rows that exist.
+                if bound.len() > 256 {
+                    bound.retain(|(w, _)| w.upgrade().is_some_and(|x| x.as_ptr() != li.as_ptr()));
+                }
+                bound.push((li.downgrade(), in_search));
+                drop(bound);
                 b.bind_row(li, in_search);
             }
         });
@@ -746,9 +754,9 @@ impl Browser {
             card.append(&size);
             li.set_child(Some(&card));
             let lp = gtk::GestureLongPress::new();
-            let (w2, li2) = (w.clone(), li.clone());
+            let (w2, li2) = (w.clone(), li.downgrade());
             lp.connect_pressed(move |g, _, _| {
-                if let (Some(b), Some(e)) = (w2.upgrade(), li2.item().and_then(|o| entry_of(&o))) {
+                if let (Some(b), Some(e)) = (w2.upgrade(), li2.upgrade().and_then(|l| l.item()).and_then(|o| entry_of(&o))) {
                     g.set_state(gtk::EventSequenceState::Claimed);
                     b.suppress_activate.set(glib::monotonic_time());
                     crate::app::haptic("button-pressed");
@@ -758,9 +766,11 @@ impl Browser {
             card.add_controller(lp);
             // A right click (or two-finger tap) opens the item's menu.
             let rc = gtk::GestureClick::builder().button(3).build();
-            let (w2, li2, c2) = (w.clone(), li.clone(), card.clone());
-            rc.connect_pressed(move |_, _, _, _| {
-                if let (Some(b), Some(e)) = (w2.upgrade(), li2.item().and_then(|o| entry_of(&o))) {
+            let (w2, li2) = (w.clone(), li.downgrade());
+            // The card from the gesture, not captured: the card holding a closure that holds the
+            // card would keep every card ever made (list items are made anew as folders change).
+            rc.connect_pressed(move |g, _, _, _| {
+                if let (Some(b), Some(e), Some(c2)) = (w2.upgrade(), li2.upgrade().and_then(|l| l.item()).and_then(|o| entry_of(&o)), g.widget()) {
                     b.item_menu(&c2, &e, false);
                 }
             });
@@ -771,7 +781,12 @@ impl Browser {
         factory.connect_bind(move |_, li| {
             let li = li.downcast_ref::<gtk::ListItem>().expect("list item");
             if let Some(b) = w.upgrade() {
-                b.bound_cards.borrow_mut().push(li.downgrade());
+                let mut bound = b.bound_cards.borrow_mut();
+                if bound.len() > 256 {
+                    bound.retain(|w| w.upgrade().is_some_and(|x| x.as_ptr() != li.as_ptr()));
+                }
+                bound.push(li.downgrade());
+                drop(bound);
                 b.bind_card(li);
             }
         });

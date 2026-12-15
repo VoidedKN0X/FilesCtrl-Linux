@@ -789,7 +789,7 @@ pub fn open(win: &Window, id: Option<&str>) {
     let tv = adw::ToolbarView::new();
     tv.add_top_bar(&hb.hb);
     tv.set_content(Some(&scrolled(&col)));
-    let page = adw::NavigationPage::builder().title(title).tag("server-edit").child(&tv).build();
+    let page = adw::NavigationPage::builder().title(title).child(&tv).build();
     fm.page.replace(Some(page.clone()));
     fm.update();
     // Keeps the form alive as long as the page.

@@ -53,7 +53,7 @@ pub fn frame(title: &str, subtitle: Option<&str>, tag: &str) -> (adw::Navigation
     let tv = adw::ToolbarView::new();
     let bar = crate::ui::widgets::BackBar::new(title, subtitle, None);
     tv.add_top_bar(&bar.hb);
-    let page = adw::NavigationPage::builder().title(title).tag(tag).child(&tv).build();
+    let page = adw::NavigationPage::builder().title(title).name(tag).child(&tv).build();
     (page, tv, bar)
 }
 

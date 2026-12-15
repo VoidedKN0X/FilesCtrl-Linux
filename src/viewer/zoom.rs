@@ -84,6 +84,13 @@ impl ZoomView {
     pub fn new() -> Self {
         let v: Self = glib::Object::new();
         v.gestures();
+        // The callbacks usually hold the screen around the view: they go with it (release.rs emits
+        // destroy on a closed screen's widgets), or every photo opened stayed in memory.
+        v.connect_destroy(|v| {
+            v.imp().on_tap.take();
+            v.imp().on_zoom.take();
+            v.imp().on_egg.take();
+        });
         v
     }
 

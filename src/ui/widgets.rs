@@ -44,6 +44,8 @@ pub fn column() -> gtk::Box {
 pub fn clear(b: &gtk::Box) {
     while let Some(c) = b.first_child() {
         b.remove(&c);
+        // Rebuilt content goes for good once it isn't put back (its closures hold it, release.rs).
+        crate::ui::release::removed(&c);
     }
 }
 
@@ -380,7 +382,11 @@ pub fn popup_menu(anchor: &impl IsA<gtk::Widget>, items: Vec<Option<MenuItem>>) 
     pop.set_parent(anchor);
     pop.connect_closed(|p| {
         let p = p.clone();
-        glib::idle_add_local_once(move || p.unparent());
+        glib::idle_add_local_once(move || {
+            p.unparent();
+            // Its buttons hold it (to close it): without their handlers it goes, with its surface.
+            crate::ui::release::release(p.upcast_ref());
+        });
     });
     pop.popup();
 }

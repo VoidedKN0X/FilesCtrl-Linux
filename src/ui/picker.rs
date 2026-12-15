@@ -58,7 +58,7 @@ pub fn pick_folder(win: &Window, title: &str, confirm: &str, start: Option<Locat
     tv.set_content(Some(&gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).child(&adw::Clamp::builder().maximum_size(640).child(&list).build()).build()));
     let bottom = hbox(10);
     bottom.add_css_class("picker-bottom");
-    let page = adw::NavigationPage::builder().title(title).tag("picker").child(&tv).build();
+    let page = adw::NavigationPage::builder().title(title).child(&tv).build();
     let cancel = gtk::Button::builder().label(t("Cancel")).css_classes(["outline-button"]).build();
     let (pg, w2) = (page.clone(), win.clone());
     cancel.connect_clicked(move |_| close(&w2, &pg));

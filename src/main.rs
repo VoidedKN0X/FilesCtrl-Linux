@@ -113,6 +113,8 @@ fn main() -> glib::ExitCode {
     let app = adw::Application::builder().application_id(app_id()).flags(gio::ApplicationFlags::HANDLES_COMMAND_LINE | gio::ApplicationFlags::HANDLES_OPEN).build();
     app.connect_startup(|app| {
         app::set(app);
+        #[cfg(feature = "testhooks")]
+        ui::soak::font("FILESCTRL_TEST_FONT");
         events::init();
         let _ = gst::init();
         if let Some(display) = gtk::gdk::Display::default() {

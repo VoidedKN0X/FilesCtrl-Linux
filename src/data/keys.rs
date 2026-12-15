@@ -51,35 +51,41 @@ pub fn get(kind: &'static str, create: bool) -> Option<[u8; 32]> {
         return Some(k);
     }
     crate::debug(&format!("keys: asking the keyring for {kind}"));
+    // A keyring that never answers (or an unlock prompt nobody sees) gives up after 15 s.
     let key = block(async move {
-        let kr = keyring().await?;
-        crate::debug("keys: keyring open");
-        if let Ok(items) = kr.search_items(&attrs(kind)).await {
-            if let Some(item) = items.first() {
-                if let Ok(s) = item.secret().await {
-                    let b = base64::engine::general_purpose::STANDARD.decode(s.as_bytes()).ok()?;
-                    if b.len() == 32 {
-                        let mut k = [0u8; 32];
-                        k.copy_from_slice(&b);
-                        return Some(k);
-                    }
-                }
-            }
-        }
-        if !create {
-            return None;
-        }
-        let mut k = [0u8; 32];
-        rand::thread_rng().fill_bytes(&mut k);
-        let v = base64::engine::general_purpose::STANDARD.encode(k);
-        kr.create_item(&label(kind), &attrs(kind), v.into_bytes(), true).await.ok()?;
-        Some(k)
+        tokio::time::timeout(std::time::Duration::from_secs(15), find_or_make(kind, create)).await.ok().flatten()
     })?;
     crate::debug("keys: got it");
     if let Ok(mut c) = CACHE.lock() {
         c.get_or_insert_with(HashMap::new).insert(kind, key);
     }
     Some(key)
+}
+
+/// The key `kind` from the keyring; with [create], a new one is made when there is none.
+async fn find_or_make(kind: &'static str, create: bool) -> Option<[u8; 32]> {
+    let kr = keyring().await?;
+    crate::debug("keys: keyring open");
+    if let Ok(items) = kr.search_items(&attrs(kind)).await {
+        if let Some(item) = items.first() {
+            if let Ok(s) = item.secret().await {
+                let b = base64::engine::general_purpose::STANDARD.decode(s.as_bytes()).ok()?;
+                if b.len() == 32 {
+                    let mut k = [0u8; 32];
+                    k.copy_from_slice(&b);
+                    return Some(k);
+                }
+            }
+        }
+    }
+    if !create {
+        return None;
+    }
+    let mut k = [0u8; 32];
+    rand::thread_rng().fill_bytes(&mut k);
+    let v = base64::engine::general_purpose::STANDARD.encode(k);
+    kr.create_item(&label(kind), &attrs(kind), v.into_bytes(), true).await.ok()?;
+    Some(k)
 }
 
 /// Deletes the key `kind` (turning the app lock off, fingerprint unlock off).
@@ -90,9 +96,12 @@ pub fn delete(kind: &'static str) {
         }
     }
     block(async move {
-        if let Some(kr) = keyring().await {
-            let _ = kr.delete(&attrs(kind)).await;
-        }
+        let delete = async {
+            if let Some(kr) = keyring().await {
+                let _ = kr.delete(&attrs(kind)).await;
+            }
+        };
+        let _ = tokio::time::timeout(std::time::Duration::from_secs(15), delete).await;
     });
 }
 

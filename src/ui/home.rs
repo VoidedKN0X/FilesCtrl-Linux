@@ -30,7 +30,7 @@ pub fn profile_button(win: &Window) -> gtk::Widget {
 }
 
 /// The floating tab bar (CtrlBottomBar): a pill only as wide as its tabs, centred, in the see-through
-/// bar tone over a blur of the page (blurbar.rs) with a thin edge and a soft shadow. The selected tab is a soft pill of a deeper accent tone
+/// bar tone (unblurred, as on Android) with a thin edge and a soft shadow. The selected tab is a soft pill of a deeper accent tone
 /// with its icon and name; the others show just their icon.
 fn tab_bar(stack: &adw::ViewStack, tabs: &[(&'static str, &'static str, &'static str)]) -> gtk::Box {
     let bar = gtk::Box::new(gtk::Orientation::Horizontal, 2);
@@ -97,12 +97,9 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     let bar = tab_bar(&stack, &[("files", t("Files"), "folder-symbolic"), ("places", t("Places"), "drive-harddisk-symbolic")]);
     let overlay = gtk::Overlay::new();
     overlay.set_child(Some(&stack));
-    // It floats over the page with the page blurred behind it (blurbar.rs): Island.kt's islandBar blurs
-    // 44 dp (blurbar's default) under its 42% bar tone.
-    let bar_blur = crate::ui::blurbar::BlurBar::new(&bar, &stack, 999.0, false);
-    bar_blur.set_halign(gtk::Align::Center);
-    bar_blur.set_valign(gtk::Align::End);
-    overlay.add_overlay(&bar_blur);
+    // It floats over the page in its 42% bar tone, unblurred: Android FilesCtrl's screens aren't an
+    // islandSource, so its islandBar is the plain see-through fill (Island.kt).
+    overlay.add_overlay(&bar);
     // Wide windows (landscape, tablets): two panes when dual pane is on.
     let wide = adw::Breakpoint::new(adw::BreakpointCondition::new_length(adw::BreakpointConditionLengthType::MinWidth, 600.0, adw::LengthUnit::Sp));
     wide.connect_apply(|_| crate::ui::tabs::set_wide(true));
@@ -144,6 +141,61 @@ pub fn page(win: &Window) -> adw::NavigationPage {
             }
         });
     }
-    let _: Option<Rc<()>> = None;
+    // FILESCTRL_TEST_SOAK=<secs> (test builds): every few seconds the next tab or screen, round and
+    // round, for long runs (soak.rs); the files are the synthetic ones in $HOME/soak.
+    #[cfg(feature = "testhooks")]
+    if crate::test_mode() {
+        let d = gtk::glib::home_dir().join("soak");
+        let d = d.to_string_lossy();
+        let names: Vec<(&'static str, String)> = vec![
+            ("places", "places".into()),
+            ("files", format!("loc:local|{d}")),
+            ("you", "you".into()),
+            ("settings", "settings:end".into()),
+            ("transfers", "transfers".into()),
+            ("server-new", "server-new".into()),
+            ("view", format!("view:{d}/photo.jpg")),
+            ("pdf", format!("pdf:{d}/doc.pdf")),
+            ("edit", format!("edit:{d}/notes.txt")),
+            ("hex", format!("hex:{d}/notes.txt")),
+            ("audio", format!("audio:{d}/tone.ogg")),
+            ("props", format!("props:{d}/photo.jpg")),
+            ("checksum", format!("checksum:{d}/notes.txt")),
+            ("analyse", "analyse".into()),
+            ("sync", "sync".into()),
+            ("picker", "picker".into()),
+            ("menu", "menu:more".into()),
+        ];
+        let steps = names
+            .into_iter()
+            .map(|(n, target)| {
+                let w = win.clone();
+                let f: Rc<dyn Fn()> = Rc::new(move || {
+                    crate::ui::you::open_named(&w, &target);
+                    // A menu closes again after a moment, as a tap elsewhere would.
+                    if target.starts_with("menu:") {
+                        let win = w.widget().downgrade();
+                        gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(1500), move || {
+                            fn close(w: &gtk::Widget) {
+                                if let Some(p) = w.downcast_ref::<gtk::Popover>() {
+                                    p.popdown();
+                                }
+                                let mut c = w.first_child();
+                                while let Some(x) = c {
+                                    close(&x);
+                                    c = x.next_sibling();
+                                }
+                            }
+                            if let Some(win) = win.upgrade() {
+                                close(win.upcast_ref());
+                            }
+                        });
+                    }
+                });
+                (n, f)
+            })
+            .collect();
+        crate::ui::soak::start(win.widget(), "FILESCTRL_TEST_SOAK", "FILESCTRL_TEST_FONT", steps);
+    }
     adw::NavigationPage::builder().title("FilesCtrl").tag("home").child(&overlay).build()
 }

@@ -104,7 +104,7 @@ fn page(win: &Window, src: Location, dest: Location) {
     tv.add_top_bar(&BackBar::new(t("Sync folder"), None, None).hb);
     tv.set_content(Some(&scrolled(&col)));
     tv.add_bottom_bar(&buttons);
-    let page = adw::NavigationPage::builder().title(t("Sync folder")).tag("sync").child(&tv).build();
+    let page = adw::NavigationPage::builder().title(t("Sync folder")).child(&tv).build();
     // Change the destination.
     {
         let (w, st, tl, src, inv, go) = (win.clone(), st.clone(), to_label.clone(), src.clone(), invalidate.clone(), go.clone());

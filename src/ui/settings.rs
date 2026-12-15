@@ -21,7 +21,7 @@ pub fn sub_page(title: &str, tag: &str, child: &impl IsA<gtk::Widget>) -> adw::N
     let tv = adw::ToolbarView::new();
     tv.add_top_bar(&BackBar::new(title, None, None).hb);
     tv.set_content(Some(child));
-    adw::NavigationPage::builder().title(title).tag(tag).child(&tv).build()
+    adw::NavigationPage::builder().title(title).name(tag).child(&tv).build()
 }
 
 pub fn page(win: &Window) -> adw::NavigationPage {
