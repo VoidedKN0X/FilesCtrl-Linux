@@ -86,7 +86,20 @@ fn quit_on_term() {
 }
 
 fn main() -> glib::ExitCode {
+    data::guard::harden_process();
     let _ = rt::rt();
+    // The app lock's state in the keyring and in the app's files are brought in line, off the start
+    // path (it asks the keyring). A lock that was taken off by deleting a file comes back on.
+    std::thread::spawn(|| {
+        if data::lock::reconcile() {
+            gtk::glib::MainContext::default().invoke(|| {
+                match ui::window::Window::current() {
+                    Some(w) => w.show_lock(),
+                    None => data::lock::lock(),
+                }
+            });
+        }
+    });
     // Test runs only: add a server (secrets encrypted with the test keyring items), or remove the
     // test keyring items again.
     if test_mode() {
@@ -112,6 +125,15 @@ fn main() -> glib::ExitCode {
     gio::resources_register_include!("filesctrl.gresource").expect("bundled resources");
     let app = adw::Application::builder().application_id(app_id()).flags(gio::ApplicationFlags::HANDLES_COMMAND_LINE | gio::ApplicationFlags::HANDLES_OPEN).build();
     app.connect_startup(|app| {
+        // The phone locks its screen or goes to sleep: FilesCtrl locks with it.
+        data::guard::on_screen_lock(|| {
+            if data::lock::enabled() {
+                match ui::window::Window::current() {
+                    Some(w) => w.show_lock(),
+                    None => data::lock::lock(),
+                }
+            }
+        });
         app::set(app);
         #[cfg(feature = "testhooks")]
         ui::soak::font("FILESCTRL_TEST_FONT");
