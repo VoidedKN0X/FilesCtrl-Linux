@@ -157,7 +157,9 @@ progressbar.load-progress progress { background: var(--accent-bg-color); }
 .file-grid > child { padding: 5px; background: transparent; }
 .file-card { background: var(--card-bg-color); border-radius: 22px; padding: 10px; }
 .file-card.selected { background: alpha(var(--accent-bg-color), 0.14); border-color: var(--accent-color); }
-.fab-area { margin: 0 20px 88px 0; }
+/* The clearance above the floating tab bar is set in browser.rs (88, more while a paste bar shows): here
+   too it counted twice, and the button stood 96 px too high. */
+.fab-area { margin: 0 20px 0 0; }
 .fab { min-width: 56px; min-height: 56px; border-radius: 18px; background: var(--accent-bg-color); color: var(--accent-fg-color); padding: 0; }
 .dial-label { background: var(--card-bg-color); border: 1px solid var(--ctrl-border); border-radius: 8px; padding: 6px 12px; font-weight: 500; }
 .dial-button { min-width: 44px; min-height: 44px; border-radius: 14px; background: var(--card-bg-color); border: 1px solid var(--ctrl-border); padding: 0; margin-right: 6px; }

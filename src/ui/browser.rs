@@ -1203,7 +1203,7 @@ impl Browser {
         }
         // Everything at the bottom floats above the tab bar and the paste card.
         let pasting = !clipboard().0.is_empty();
-        self.fab.set_margin_bottom(if pasting { 96 + 76 } else { 96 });
+        self.fab.set_margin_bottom(if pasting { 88 + 76 } else { 88 });
     }
 
     // ---------- Navigation ----------
