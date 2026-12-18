@@ -63,7 +63,13 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
-    <release version="1.0.7" date="2026-12-17">
+    <release version="1.0.8" date="2026-12-18">
+      <description>
+        <p>The + button no longer floats high above the bottom bar: it sits just above it, and just above the paste card while you're copying or moving.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/FilesCtrl-Linux/releases/tag/v1.0.8</url>
+    </release>
+    <release version="1.0.7" date="2026-12-18">
       <description>
         <p>The app lock is harder to get around: the PIN is also tied to a secret in the phone's keyring, the lock stays on when its settings file is removed, the app locks when the phone's screen locks, and Forgot PIN asks for the phone's password first. PINs of 10 to 12 digits fit on the lock screen. Messages appear above the tab bar.</p>
       </description>
