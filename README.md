@@ -1,6 +1,6 @@
 # FilesCtrl for Linux phones
 
-[![Tests](https://github.com/VoidedKN0X/FilesCtrl-Linux/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/VoidedKN0X/FilesCtrl-Linux/actions/workflows/ci.yml)
+[![Tests](https://github.com/VoidedKN0X/FilesCtrl-Linux/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/VoidedKN0X/FilesCtrl-Linux/actions/workflows/ci.yml) [![Latest release](https://img.shields.io/github/v/release/VoidedKN0X/FilesCtrl-Linux?label=release)](https://github.com/VoidedKN0X/FilesCtrl-Linux/releases/latest) [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
 **A file manager that opens your network shares, for postmarketOS / Phosh.**
 
@@ -152,6 +152,51 @@ sh install.sh
 It installs into `~/.local` (no root): the binary, the app-grid entry (plus the hidden *FilesCtrl Text
 Editor* and *Save to FilesCtrl* entries for "Open with") and the icon.
 
+## Built by GitHub
+
+**Built by GitHub, not on a personal computer.** Releases are built by [GitHub Actions](.github/workflows/ci.yml)
+from the code in this repository, natively on aarch64 in Alpine edge, after the tests pass; the job that
+builds has no secrets and the job that publishes runs none of the app's code.
+
+**Check a download.** Compare `sha256sum FilesCtrl-Linux-<version>-aarch64-alpine.tar.gz` with the SHA-256 in
+the release notes, and check where it was built with the [GitHub CLI](https://cli.github.com/):
+`gh attestation verify FilesCtrl-Linux-<version>-aarch64-alpine.tar.gz -R VoidedKN0X/FilesCtrl-Linux --signer-workflow VoidedKN0X/ctrl-apk/.github/workflows/app-release.yml`
+(the release workflow is shared by all Ctrl apps and lives in the Ctrl apk repository).
+
+## Privacy
+
+FilesCtrl has no server of its own and no analytics. It only talks to the servers and services you set up or that the app is for, and sends your data, sign-ins and keys nowhere else.
+
+## Security
+
+Found a security problem? Please don't open a public issue: [report it privately](https://github.com/VoidedKN0X/FilesCtrl-Linux/security/advisories/new). [SECURITY.md](SECURITY.md) says what counts, which versions get fixes and how releases are built and protected.
+
+## What can't exist on Phosh
+
+**Android/data and Android/obb through Shizuku**, **All files access** and **Background activity
+(battery optimisation)** are Android permissions; on Linux FilesCtrl reads what your user may read, and
+running operations keep the app alive and the phone awake by themselves. **Hide in screenshots** and
+**Hide in recent apps**: Wayland compositors give apps no way to keep their window out of screenshots or
+the app switcher, so those switches are left out (a settings file from Android that has them on is still
+restored). **Your servers in the system file picker** (Android's DocumentsProvider): Linux apps ask for
+files through the desktop portal, whose backend belongs to the desktop, so FilesCtrl adds your servers as
+GTK file chooser bookmarks instead, and SMB/FTP/WebDAV files open in other apps through gvfs. **The share
+sheet** doesn't exist on Phosh: *Share* opens the "Open with" chooser for one file and puts several on the
+clipboard as files, and *Save to FilesCtrl* is an "Open with" entry. **Home screen shortcuts** become
+app-grid entries, and the long-press shortcuts on the app icon become desktop entry actions. **SMB signing
+and encryption switches** are kept with the server but can't be enforced per server: gvfs's SMB client
+(Samba) negotiates signing and encryption itself. **NFS 4.2** connects as NFSv4 (libnfs has no minor
+version choice). **The phone's screen lock for "Forgot PIN?"**: there is no API for apps to ask for it, so
+the reset is confirmed in the app. **Android's Keystore** maps to the keyring (gnome-keyring). **Per-app
+language** is an Android setting; FilesCtrl follows the phone's language. **Installing APKs** you tap
+isn't possible on Linux: they open like any other zip-based file. **Colour from wallpaper**: Phosh
+offers apps no wallpaper colours (Material You), so FilesCtrl works its tones out from the accent colour
+chosen in the phone's settings (libadwaita's system accent) the same way Android does from its own
+colour. **The app icon** is the Android one on its dark tile: a desktop icon can't switch between the
+light and dark tile with the theme, and Phosh has no themed (monochrome) icons. **The Fonts row** in
+About is left out: since 1.21 FilesCtrl bundles no fonts on either system, and the Android row still names
+fonts it no longer ships.
+
 ## Development
 
 Building from source and testing: [DEVELOPMENT.md](DEVELOPMENT.md).
@@ -215,44 +260,7 @@ Native apps for self-hosted services and everyday tools, all with the same desig
 | WakeCtrl | Keep the screen awake, per app or while charging | [WakeCtrl](https://github.com/VoidedKN0X/WakeCtrl) | – |
 | WrtCtrl | Manage your OpenWrt router | [WrtCtrl](https://github.com/VoidedKN0X/WrtCtrl) | [WrtCtrl-Linux](https://github.com/VoidedKN0X/WrtCtrl-Linux) |
 
-## Built by GitHub
-
-**Built by GitHub, not on a personal computer.** Releases are built by [GitHub Actions](.github/workflows/ci.yml)
-from the code in this repository, natively on aarch64 in Alpine edge, after the tests pass; the job that
-builds has no secrets and the job that publishes runs none of the app's code.
-
-**Check a download.** Compare `sha256sum FilesCtrl-Linux-<version>-aarch64-alpine.tar.gz` with the SHA-256 in
-the release notes, and check where it was built with the [GitHub CLI](https://cli.github.com/):
-`gh attestation verify FilesCtrl-Linux-<version>-aarch64-alpine.tar.gz -R VoidedKN0X/FilesCtrl-Linux --signer-workflow VoidedKN0X/ctrl-apk/.github/workflows/app-release.yml`
-(the release workflow is shared by all Ctrl apps and lives in the Ctrl apk repository).
-
-## Licence
+## License
 
 GPL-3.0, like FilesCtrl. Archive support uses libarchive (BSD-2-Clause) and sevenz-rust2 (Apache-2.0),
 NFS libnfs (LGPL-2.1), SFTP libssh (LGPL-2.1), PDFs poppler (GPL-2.0-or-later).
-
-## What can't exist on Phosh
-
-**Android/data and Android/obb through Shizuku**, **All files access** and **Background activity
-(battery optimisation)** are Android permissions; on Linux FilesCtrl reads what your user may read, and
-running operations keep the app alive and the phone awake by themselves. **Hide in screenshots** and
-**Hide in recent apps**: Wayland compositors give apps no way to keep their window out of screenshots or
-the app switcher, so those switches are left out (a settings file from Android that has them on is still
-restored). **Your servers in the system file picker** (Android's DocumentsProvider): Linux apps ask for
-files through the desktop portal, whose backend belongs to the desktop, so FilesCtrl adds your servers as
-GTK file chooser bookmarks instead, and SMB/FTP/WebDAV files open in other apps through gvfs. **The share
-sheet** doesn't exist on Phosh: *Share* opens the "Open with" chooser for one file and puts several on the
-clipboard as files, and *Save to FilesCtrl* is an "Open with" entry. **Home screen shortcuts** become
-app-grid entries, and the long-press shortcuts on the app icon become desktop entry actions. **SMB signing
-and encryption switches** are kept with the server but can't be enforced per server: gvfs's SMB client
-(Samba) negotiates signing and encryption itself. **NFS 4.2** connects as NFSv4 (libnfs has no minor
-version choice). **The phone's screen lock for "Forgot PIN?"**: there is no API for apps to ask for it, so
-the reset is confirmed in the app. **Android's Keystore** maps to the keyring (gnome-keyring). **Per-app
-language** is an Android setting; FilesCtrl follows the phone's language. **Installing APKs** you tap
-isn't possible on Linux: they open like any other zip-based file. **Colour from wallpaper**: Phosh
-offers apps no wallpaper colours (Material You), so FilesCtrl works its tones out from the accent colour
-chosen in the phone's settings (libadwaita's system accent) the same way Android does from its own
-colour. **The app icon** is the Android one on its dark tile: a desktop icon can't switch between the
-light and dark tile with the theme, and Phosh has no themed (monochrome) icons. **The Fonts row** in
-About is left out: since 1.21 FilesCtrl bundles no fonts on either system, and the Android row still names
-fonts it no longer ships.
