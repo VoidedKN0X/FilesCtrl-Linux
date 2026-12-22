@@ -63,6 +63,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.10" date="2026-12-22">
+      <description>
+        <p>Test connection scrolls to its result, and a Windows share that can't be reached says so instead of "Wrong username or password". Network and system errors are in plain words and in your language.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/FilesCtrl-Linux/releases/tag/v1.0.10</url>
+    </release>
     <release version="1.0.9" date="2026-12-22">
       <description>
         <p>A self-signed WebDAV or FTPS certificate is now only accepted when it is the very one you confirmed: before, the connection could go on with a different certificate. Plain FTP asks once before anything is sent and is marked as not encrypted. The SMB signing and encryption switches are gone because they never did anything (the form says who decides instead), and Windows shares now need the optional gvfs-smb package, which saves 22 MB when you do not use them: the form tells you how to add it. The list ends above the + button so the menu of the last file can be reached, long titles and error texts fit, and tapping the open tab goes back to the top.</p>

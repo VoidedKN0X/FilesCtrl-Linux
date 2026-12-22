@@ -4,6 +4,10 @@ What changed in each release of FilesCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FilesCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.10 (2026-12-22)
+
+Test connection scrolls to its result, and a Windows share that can't be reached says so instead of "Wrong username or password". Network and system errors are in plain words and in your language.
+
 ## v1.0.9 (2026-12-22)
 
 A self-signed WebDAV or FTPS certificate is now only accepted when it is the very one you confirmed: before, the connection could go on with a different certificate. Plain FTP asks once before anything is sent and is marked as not encrypted. The SMB signing and encryption switches are gone because they never did anything (the form says who decides instead), and Windows shares now need the optional gvfs-smb package, which saves 22 MB when you do not use them: the form tells you how to add it. The list ends above the + button so the menu of the last file can be reached, long titles and error texts fit, and tapping the open tab goes back to the top.
