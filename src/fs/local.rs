@@ -32,9 +32,15 @@ pub fn home() -> String {
     gtk::glib::home_dir().to_string_lossy().to_string()
 }
 
-/// The home folder first, then mounted cards and drives that have a path on this phone.
+/// The home folder.
+pub fn primary() -> Volume {
+    Volume { path: home(), label: t("Internal storage").to_string(), primary: true, removable: false, usb: false }
+}
+
+/// The home folder first, then mounted cards and drives that have a path on this phone. The first
+/// call asks gvfs's services and waits for them (up to a third of a second): never on the way to the first window.
 pub fn volumes() -> Vec<Volume> {
-    let mut out = vec![Volume { path: home(), label: t("Internal storage").to_string(), primary: true, removable: false, usb: false }];
+    let mut out = vec![primary()];
     for m in gio::VolumeMonitor::get().mounts() {
         let Some(p) = m.root().path() else { continue };
         let p = p.to_string_lossy().to_string();
@@ -117,7 +123,8 @@ impl Vfs for LocalVfs {
         true
     }
     fn root_of(&self, path: &str) -> (String, String) {
-        let vols = volumes();
+        // In the home folder it is the home folder: volumes() leaves out what is mounted inside it.
+        let vols = if paths::is_within(path, &home()) { vec![primary()] } else { volumes() };
         // The deepest volume that holds the path.
         let mut best: Option<&Volume> = None;
         for v in &vols {

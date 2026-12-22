@@ -20,6 +20,8 @@ use crate::ui::window::Window;
 
 thread_local! {
     static REFRESH: RefCell<Option<Rc<dyn Fn()>>> = const { RefCell::new(None) };
+    /// The cards and drives have been asked for (the first time waits for gvfs's services).
+    static DRIVES: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 pub fn refresh() {
@@ -214,8 +216,14 @@ pub fn view(win: &Window) -> gtk::Widget {
     tv.set_content(Some(&sc));
     let w = win.clone();
     let c2 = col.clone();
-    let build: Rc<dyn Fn()> = Rc::new(move || build(&w, &c2));
-    build();
+    let shown = Rc::new(std::cell::Cell::new(false));
+    let sh = shown.clone();
+    // Built when the tab is first shown, not with the window.
+    let build: Rc<dyn Fn()> = Rc::new(move || {
+        if sh.get() {
+            build(&w, &c2)
+        }
+    });
     REFRESH.with(|r| r.replace(Some(build.clone())));
     let b2 = build.clone();
     events::on(Event::Servers, &col, move |_| b2());
@@ -228,62 +236,57 @@ pub fn view(win: &Window) -> gtk::Widget {
             b();
         }
     });
-    // Cards and drives coming and going.
-    let vm = gio::VolumeMonitor::get();
+    // The page first, then the cards and drives, and from then on their coming and going.
     let b2 = Rc::downgrade(&build);
-    let again = move || {
+    let c2 = col.clone();
+    col.connect_map(move |_| {
+        if shown.replace(true) {
+            return;
+        }
         if let Some(b) = b2.upgrade() {
             b();
         }
-    };
-    let a2 = again.clone();
-    vm.connect_mount_added(move |_, _| a2());
-    vm.connect_mount_removed(move |_, _| again());
+        let (b2, c2) = (b2.clone(), c2.clone());
+        glib::timeout_add_local_once(std::time::Duration::from_millis(120), move || {
+            DRIVES.with(|d| d.set(true));
+            let vm = gio::VolumeMonitor::get();
+            let again = move || {
+                if let Some(b) = b2.upgrade() {
+                    b();
+                }
+            };
+            let a2 = again.clone();
+            vm.connect_mount_added(move |_, _| a2());
+            vm.connect_mount_removed(move |_, _| again());
+            if let Some(slot) = drives_slot(&c2) {
+                fill_drives(&slot);
+            }
+        });
+    });
     tv.upcast()
 }
 
-fn build(win: &Window, col: &gtk::Box) {
+const DRIVES_SLOT: &str = "drives";
+
+fn drives_slot(col: &gtk::Box) -> Option<gtk::Box> {
+    let mut c = col.first_child();
+    while let Some(x) = c {
+        if x.widget_name() == DRIVES_SLOT {
+            return x.downcast().ok();
+        }
+        c = x.next_sibling();
+    }
+    None
+}
+
+/// SD cards, USB drives, and phones or cameras gvfs mounted (nothing until they have been asked for).
+fn fill_drives(col: &gtk::Box) {
     clear(col);
-    let title = vbox(2);
-    title.add_css_class("tab-head");
-    title.append(&gtk::Label::builder().label(t("This phone").to_uppercase()).xalign(0.0).css_classes(["ctrl-label"]).build());
-    title.append(&gtk::Label::builder().label(t("Places")).xalign(0.0).css_classes(["tab-title"]).build());
-    col.append(&title);
+    if !DRIVES.with(|d| d.get()) {
+        return;
+    }
     let cur = current();
     let vols = local::volumes();
-    // The hero: this phone's main storage, free space as the big number.
-    if let Some(primary) = vols.iter().find(|v| v.primary).cloned() {
-        // CtrlHeroCard: no box, the label row over the ring.
-        let card = vbox(14);
-        card.add_css_class("hero-card");
-        let top = hbox(8);
-        let l = gtk::Label::builder().label(format!("{} · {}", t("Storage"), primary.label)).xalign(0.0).hexpand(true).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["ctrl-label", "strong"]).build();
-        top.append(&l);
-        let trailing = gtk::Label::builder().css_classes(["ctrl-label", "strong"]).build();
-        top.append(&trailing);
-        card.append(&top);
-        let ring_slot = vbox(0);
-        card.append(&ring_slot);
-        let meta = gtk::Label::builder().css_classes(["mono", "dim-label", "ring-meta"]).build();
-        card.append(&meta);
-        let is_open = cur.as_ref().map(|c| c.is_local() && crate::fs::paths::is_within(&c.path, &primary.path)).unwrap_or(false);
-        let path = primary.path.clone();
-        let (rs, tr, me) = (ring_slot.clone(), trailing.clone(), meta.clone());
-        rt::spawn_local(async move {
-            let sp = rt::thread(move || local::statvfs(&path)).await.filter(|s| s.total > 0);
-            let free = sp.map(|s| util::size(s.free)).unwrap_or_else(|| "—".into());
-            rs.append(&ring(sp.map(|s| 1.0 - s.free as f64 / s.total as f64).unwrap_or(0.0), &free));
-            tr.set_label(&if is_open { t("Open").to_string() } else { sp.map(|s| f("{n}% used", &[("n", &used_percent(s))])).unwrap_or_default() });
-            if let Some(s) = sp {
-                me.set_label(&f("{free} free of {total}", &[("free", &util::size(s.free)), ("total", &util::size(s.total))]));
-            }
-        });
-        let btn = gtk::Button::builder().child(&card).css_classes(["flat", "hero-button"]).build();
-        let p = primary.path.clone();
-        btn.connect_clicked(move |_| open(Location::local(p.clone())));
-        col.append(&btn);
-    }
-    // SD cards, USB drives, and phones or cameras gvfs mounted.
     let others: Vec<_> = vols.iter().filter(|v| !v.primary).cloned().collect();
     let gvfs: Vec<gio::Mount> = gio::VolumeMonitor::get()
         .mounts()
@@ -328,6 +331,54 @@ fn build(win: &Window, col: &gtk::Box) {
             col.append(&row);
         }
     }
+}
+
+fn build(win: &Window, col: &gtk::Box) {
+    clear(col);
+    let title = vbox(2);
+    title.add_css_class("tab-head");
+    title.append(&gtk::Label::builder().label(t("This phone").to_uppercase()).xalign(0.0).css_classes(["ctrl-label"]).build());
+    title.append(&gtk::Label::builder().label(t("Places")).xalign(0.0).css_classes(["tab-title"]).build());
+    col.append(&title);
+    let cur = current();
+    // The hero: this phone's main storage, free space as the big number.
+    {
+        let primary = local::primary();
+        // CtrlHeroCard: no box, the label row over the ring.
+        let card = vbox(14);
+        card.add_css_class("hero-card");
+        let top = hbox(8);
+        let l = gtk::Label::builder().label(format!("{} · {}", t("Storage"), primary.label)).xalign(0.0).hexpand(true).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["ctrl-label", "strong"]).build();
+        top.append(&l);
+        let trailing = gtk::Label::builder().css_classes(["ctrl-label", "strong"]).build();
+        top.append(&trailing);
+        card.append(&top);
+        let ring_slot = vbox(0);
+        card.append(&ring_slot);
+        let meta = gtk::Label::builder().css_classes(["mono", "dim-label", "ring-meta"]).build();
+        card.append(&meta);
+        let is_open = cur.as_ref().map(|c| c.is_local() && crate::fs::paths::is_within(&c.path, &primary.path)).unwrap_or(false);
+        let path = primary.path.clone();
+        let (rs, tr, me) = (ring_slot.clone(), trailing.clone(), meta.clone());
+        rt::spawn_local(async move {
+            let sp = rt::thread(move || local::statvfs(&path)).await.filter(|s| s.total > 0);
+            let free = sp.map(|s| util::size(s.free)).unwrap_or_else(|| "—".into());
+            rs.append(&ring(sp.map(|s| 1.0 - s.free as f64 / s.total as f64).unwrap_or(0.0), &free));
+            tr.set_label(&if is_open { t("Open").to_string() } else { sp.map(|s| f("{n}% used", &[("n", &used_percent(s))])).unwrap_or_default() });
+            if let Some(s) = sp {
+                me.set_label(&f("{free} free of {total}", &[("free", &util::size(s.free)), ("total", &util::size(s.total))]));
+            }
+        });
+        let btn = gtk::Button::builder().child(&card).css_classes(["flat", "hero-button"]).build();
+        let p = primary.path.clone();
+        btn.connect_clicked(move |_| open(Location::local(p.clone())));
+        col.append(&btn);
+    }
+    // SD cards, USB drives, and phones or cameras gvfs mounted.
+    let slot = vbox(0);
+    slot.set_widget_name(DRIVES_SLOT);
+    col.append(&slot);
+    fill_drives(&slot);
     // Saved servers or bookmarks that are encrypted and can't be opened: say so.
     if servers::unreadable() || bookmarks::unreadable() {
         col.append(&unreadable_card(win));

@@ -139,7 +139,6 @@ fn main() -> glib::ExitCode {
         #[cfg(feature = "testhooks")]
         ui::soak::font("FILESCTRL_TEST_FONT");
         events::init();
-        let _ = gst::init();
         if let Some(display) = gtk::gdk::Display::default() {
             gtk::IconTheme::for_display(&display).add_resource_path("/com/vknxworks/FilesCtrl/icons");
         }
