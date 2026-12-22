@@ -4,6 +4,10 @@ What changed in each release of FilesCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FilesCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.11 (2026-12-22)
+
+Long menu entries no longer run off the screen with large text, the page to choose an app PIN fits in French, the photo viewer's buttons are visible in light mode, checksums break over lines without an extra hyphen, and the file type, percentages and "Counting files" follow the phone's language.
+
 ## v1.0.10 (2026-12-22)
 
 Test connection scrolls to its result, and a Windows share that can't be reached says so instead of "Wrong username or password". Network and system errors are in plain words and in your language.

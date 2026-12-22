@@ -63,6 +63,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.11" date="2026-12-22">
+      <description>
+        <p>Long menu entries no longer run off the screen with large text, the page to choose an app PIN fits in French, the photo viewer's buttons are visible in light mode, checksums break over lines without an extra hyphen, and the file type, percentages and "Counting files" follow the phone's language.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/FilesCtrl-Linux/releases/tag/v1.0.11</url>
+    </release>
     <release version="1.0.10" date="2026-12-22">
       <description>
         <p>Test connection scrolls to its result, and a Windows share that can't be reached says so instead of "Wrong username or password". Network and system errors are in plain words and in your language.</p>
