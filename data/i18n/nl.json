@@ -677,5 +677,7 @@
 "The file or folder doesn't exist": "Het bestand of de map bestaat niet",
 "No permission to read or write there": "Geen toestemming om daar te lezen of te schrijven",
 "There's no space left": "Er is geen ruimte meer vrij",
-"The port is already in use": "De poort is al in gebruik"
+"The port is already in use": "De poort is al in gebruik",
+"Counting files…": "Bestanden tellen…",
+"Shared file": "Gedeeld bestand"
 }

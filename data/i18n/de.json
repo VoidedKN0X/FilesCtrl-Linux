@@ -677,5 +677,7 @@
 "The file or folder doesn't exist": "Die Datei oder der Ordner existiert nicht",
 "No permission to read or write there": "Keine Berechtigung, dort zu lesen oder zu schreiben",
 "There's no space left": "Es ist kein Speicherplatz mehr frei",
-"The port is already in use": "Der Port wird bereits verwendet"
+"The port is already in use": "Der Port wird bereits verwendet",
+"Counting files…": "Dateien werden gezählt…",
+"Shared file": "Geteilte Datei"
 }
