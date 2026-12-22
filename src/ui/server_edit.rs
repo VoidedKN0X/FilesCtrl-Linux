@@ -389,6 +389,13 @@ fn result_card(fm: &F, ok: bool, text: &str) {
     row.append(&l);
     fm.result.append(&row);
     fm.result.set_visible(true);
+    // It opens under the button, mostly below the screen: bring it into view once it has its size.
+    let r = fm.result.clone();
+    gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(60), move || {
+        if let Some(vp) = r.ancestor(gtk::Viewport::static_type()).and_downcast::<gtk::Viewport>() {
+            vp.scroll_to(&r, None);
+        }
+    });
 }
 
 fn pick_from(fm: &F, title: &str, options: Vec<String>, on: impl Fn(String) + 'static) {

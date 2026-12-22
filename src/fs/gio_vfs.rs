@@ -209,6 +209,10 @@ impl GioVfs {
         match res {
             Err(e) if !e.is_empty() => {
                 if wrong.load(Ordering::SeqCst) {
+                    // gvfs also asks for the password again when no server answers at all: look first.
+                    if let Some(s) = self.server.as_ref().filter(|s| s.type_ == Proto::Smb) {
+                        super::tls::connect(s.host.trim(), s.effective_port(), 5)?;
+                    }
                     return Err(FsError::new(t("Wrong username or password")));
                 }
                 if cert_differs.load(Ordering::SeqCst) {
