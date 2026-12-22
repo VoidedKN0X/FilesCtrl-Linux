@@ -27,15 +27,18 @@ Part of the Ctrl series by VKNXWorks.
 - **Network storage** from one *Add network* button (Places tab):
   - **NFS** v3 and v4 (auto tries v3 first), with uid/gid, NFS port and mount port, "List the server's
     exports" and "Find NFS servers" (only when you tap it), through libnfs
-  - **SMB** 2/3 with user, domain/workgroup or guest, through gvfs
+  - **SMB** 2/3 with user, domain/workgroup or guest, through gvfs (needs the optional `gvfs-smb`
+    package; without it the server form says so)
   - **SFTP** with password or private key (plus passphrase), **jump hosts** (reach a server through
     another saved one, like `ssh -J`, both host keys checked), through libssh
-  - **FTP and FTPS** (explicit TLS on the normal port), through gvfs
+  - **FTP and FTPS** (explicit TLS on the normal port), through gvfs; plain FTP only after a one-time
+    warning, and marked *Not encrypted (FTP)* in Places
   - **WebDAV** (Nextcloud, ownCloud and others) over HTTPS by default; plain HTTP only after a one-time
     warning, and marked *Not encrypted (HTTP)* in Places, through gvfs
 - **Checked connections:** SFTP host keys and self-signed FTPS/WebDAV certificates are only trusted after
   you confirm their fingerprint (SHA-256), before any password is sent; a changed key or certificate is
-  refused. FilesCtrl reads the certificate itself before gvfs connects, so it can be pinned per server
+  refused. FilesCtrl reads the certificate itself before gvfs connects, so it can be pinned per server,
+  and only lets gvfs go on when its connection shows that same certificate
 - **Read-only servers:** switch it on and FilesCtrl hides every option that would change something there
 - **Open network files in any app:** files on SMB, FTP and WebDAV servers go to the other app as gvfs
   locations, so videos stream and can be skipped through without downloading first. Files on NFS and SFTP
@@ -138,7 +141,7 @@ On the phone (postmarketOS / Alpine edge with Phosh), the libraries FilesCtrl us
 already; to be sure:
 
 ```sh
-sudo apk add gtk4.0 libadwaita gnome-keyring gvfs gvfs-smb gvfs-dav gvfs-mtp libnfs libssh libarchive poppler-glib glycin-loaders-all gst-plugins-base gst-plugins-good
+sudo apk add gtk4.0 libadwaita gnome-keyring gvfs gvfs-dav gvfs-mtp libnfs libssh libarchive poppler-glib glycin-loaders-all gst-plugins-base gst-plugins-good
 ```
 
 Then download `FilesCtrl-Linux-<version>-aarch64-alpine.tar.gz` from the releases page, and:
@@ -184,8 +187,9 @@ GTK file chooser bookmarks instead, and SMB/FTP/WebDAV files open in other apps 
 sheet** doesn't exist on Phosh: *Share* opens the "Open with" chooser for one file and puts several on the
 clipboard as files, and *Save to FilesCtrl* is an "Open with" entry. **Home screen shortcuts** become
 app-grid entries, and the long-press shortcuts on the app icon become desktop entry actions. **SMB signing
-and encryption switches** are kept with the server but can't be enforced per server: gvfs's SMB client
-(Samba) negotiates signing and encryption itself. **NFS 4.2** connects as NFSv4 (libnfs has no minor
+and encryption switches** aren't shown: gvfs's SMB client (Samba) negotiates signing and encryption with
+the server itself and can't be told per server, so the server form says that instead of showing switches
+that do nothing (a server's values from an Android backup are kept and go back into the next backup). **NFS 4.2** connects as NFSv4 (libnfs has no minor
 version choice). **The phone's screen lock for "Forgot PIN?"**: there is no API for apps to ask for it, so
 the reset is confirmed in the app. **Android's Keystore** maps to the keyring (gnome-keyring). **Per-app
 language** is an Android setting; FilesCtrl follows the phone's language. **Installing APKs** you tap

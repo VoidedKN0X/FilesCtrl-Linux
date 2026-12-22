@@ -125,7 +125,8 @@ progressbar.load-progress { margin: 0 20px; }
 progressbar.load-progress trough, progressbar.load-progress progress { min-height: 3px; border-radius: 2px; }
 progressbar.load-progress progress { background: var(--accent-bg-color); }
 .vault-banner { background: var(--card-bg-color); border-radius: 28px; padding: 12px 16px; margin: 8px 12px; }
-.file-list, .file-grid { background: transparent; padding-bottom: 104px; }
+/* The last row ends above the + button (88 + 56 high), so its menu can be reached. */
+.file-list, .file-grid { background: transparent; padding-bottom: 156px; }
 .file-list > row { padding: 0; background: transparent; }
 .file-list > row:hover { background: alpha(var(--window-fg-color), 0.04); }
 .file-row { min-height: 60px; padding: 8px 4px 8px 20px; border-top: 1px solid var(--ctrl-divider); }
@@ -236,6 +237,7 @@ headerbar.ctrl-backbar { padding: 12px 6px 8px 10px; min-height: 48px; backgroun
 headerbar.ctrl-backbar .start > .square-button { margin-right: 14px; }
 headerbar.ctrl-backbar .square-button image { -gtk-icon-size: 20px; }
 .back-title { font-size: 15pt; font-weight: 700; letter-spacing: -0.2px; }
+.back-title.long { font-size: 12.5pt; letter-spacing: -0.3px; }
 .back-sub { font-family: monospace; font-size: 9pt; color: var(--ctrl-muted); }
 
 /* Messages above the floating tab bar. */

@@ -199,7 +199,10 @@ impl Window {
         }
     }
     pub fn toast(&self, t: &str) {
-        let toast = adw::Toast::new(&glib::markup_escape_text(t));
+        // A long text wraps instead of being cut off at the edge of the message.
+        let toast = adw::Toast::new("");
+        let label = gtk::Label::builder().label(t).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).max_width_chars(34).justify(gtk::Justification::Center).build();
+        toast.set_custom_title(Some(&label));
         toast.set_timeout(4);
         self.lift_toasts();
         self.0.toasts.add_toast(toast);

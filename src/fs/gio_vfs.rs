@@ -29,6 +29,17 @@ pub struct GioVfs {
     mounted: Mutex<Vec<String>>,
     /// The certificate was checked (once per connection).
     checked: AtomicBool,
+    /// The self-signed certificate the user confirmed, as this connection saw it (SHA-1, SHA-256):
+    /// the only one gvfs' certificate question is answered with "accept" for.
+    accepted: Mutex<Option<(String, String, std::time::Instant)>>,
+}
+
+/// The system part for Windows shares (the gvfs-smb package) is installed.
+pub fn smb_available() -> bool {
+    if crate::test_mode() && std::env::var_os("FILESCTRL_TEST_NO_SMB").is_some() {
+        return false;
+    }
+    ["/usr/share/gvfs/mounts/smb.mount", "/usr/local/share/gvfs/mounts/smb.mount"].iter().any(|p| std::path::Path::new(p).exists())
 }
 
 fn encode_userinfo(s: &str) -> String {
@@ -55,14 +66,14 @@ impl GioVfs {
         let port = if default { String::new() } else { format!(":{}", s.port) };
         let path: String = s.path.trim_matches('/').split('/').filter(|p| !p.is_empty()).map(|p| format!("/{}", glib::Uri::escape_string(p, None, false))).collect();
         let base = format!("{}://{user}{host}{port}{path}", s.scheme());
-        GioVfs { id, title: s.title(), base, server: Some(s), mounted: Mutex::new(vec![]), checked: AtomicBool::new(false) }
+        GioVfs { id, title: s.title(), base, server: Some(s), mounted: Mutex::new(vec![]), checked: AtomicBool::new(false), accepted: Mutex::new(None) }
     }
 
     /// A drive gvfs mounted (MTP phones, cameras), by its root URI.
     pub fn mount(uri: &str) -> Self {
         let f = gio::File::for_uri(uri);
         let title = f.find_enclosing_mount(gio::Cancellable::NONE).map(|m| m.name().to_string()).unwrap_or_else(|_| uri.to_string());
-        GioVfs { id: format!("{}{uri}", super::registry::GIO), title, base: uri.trim_end_matches('/').to_string(), server: None, mounted: Mutex::new(vec![]), checked: AtomicBool::new(true) }
+        GioVfs { id: format!("{}{uri}", super::registry::GIO), title, base: uri.trim_end_matches('/').to_string(), server: None, mounted: Mutex::new(vec![]), checked: AtomicBool::new(true), accepted: Mutex::new(None) }
     }
 
     fn file(&self, path: &str) -> gio::File {
@@ -87,7 +98,7 @@ impl GioVfs {
             return Err(FsError::new(f("{host} uses plain HTTP, which you haven't accepted for this address. Edit the server and tap Test connection or Save to confirm, or turn on Use HTTPS.", &[("host", &s.host)])));
         }
         if !tls || self.checked.load(Ordering::SeqCst) {
-            return Ok(tls && s.insecure_tls && !s.cert_pin.is_empty());
+            return Ok(tls && s.insecure_tls && !s.cert_pin.is_empty() && self.accepted.lock().unwrap().is_some());
         }
         let p = super::tls::probe(s.host.trim(), s.effective_port(), s.type_ == Proto::Ftp, self.timeout())?;
         if p.trusted {
@@ -104,13 +115,28 @@ impl GioVfs {
         if !s.cert_pin.eq_ignore_ascii_case(&p.sha256) {
             return Err(FsError::new(f("The server's certificate changed (SHA-256 {fingerprint}). If you replaced it, forget the saved certificate in the server's settings; otherwise someone may be intercepting the connection.", &[("fingerprint", &p.sha256)])));
         }
+        *self.accepted.lock().unwrap() = Some((p.sha1, p.sha256, std::time::Instant::now()));
         self.checked.store(true, Ordering::SeqCst);
         Ok(true)
     }
 
     /// Mounts the location [file] is in, answering gvfs' questions from the saved server.
     fn mount_for(&self, file: &gio::File) -> R<()> {
-        let accept_cert = self.check_tls()?;
+        if self.server.as_ref().is_some_and(|s| s.type_ == Proto::Smb) && !smb_available() {
+            return Err(FsError::new(t("Install gvfs-smb to connect to SMB servers: sudo apk add gvfs-smb")));
+        }
+        // Each mount is a new connection by gvfs: look at the certificate again just before it,
+        // unless that was done a moment ago (the check that runs before every first operation).
+        if self.server.as_ref().is_some_and(|s| s.secure && s.insecure_tls && matches!(s.type_, Proto::WebDav | Proto::Ftp)) {
+            let fresh = self.accepted.lock().unwrap().as_ref().is_some_and(|a| a.2.elapsed() < Duration::from_secs(3));
+            if !fresh {
+                self.checked.store(false, Ordering::SeqCst);
+                *self.accepted.lock().unwrap() = None;
+            }
+        }
+        let accept_cert = if self.check_tls()? { self.accepted.lock().unwrap().clone().map(|a| (a.0, a.1)) } else { None };
+        let cert_differs = std::sync::Arc::new(AtomicBool::new(false));
+        let cert_differs2 = cert_differs.clone();
         let server = self.server.clone();
         let (tx, rx) = std::sync::mpsc::channel::<Result<(), String>>();
         let file2 = file.clone();
@@ -146,13 +172,25 @@ impl GioVfs {
                 op.reply(gio::MountOperationResult::Handled);
             });
             op.connect_local("ask-question", false, move |args| {
-                // Only certificate questions come here; FilesCtrl already checked the certificate
-                // against the one the user confirmed.
+                // Only certificate questions come here. gvfs asks about the certificate of the
+                // connection IT opened: "accept" only when that is the very certificate FilesCtrl
+                // just checked against the one the user confirmed (the question lists its
+                // fingerprint); anything else may be someone in between.
                 let op = args[0].get::<gio::MountOperation>().ok()?;
-                if accept_cert {
+                let message = args[1].get::<String>().unwrap_or_default();
+                let same = accept_cert.as_ref().is_some_and(|(sha1, sha256)| super::tls::question_is_about(&message, sha1, sha256));
+                if !same {
+                    cert_differs2.store(true, Ordering::SeqCst);
+                }
+                if same {
                     op.set_choice(0);
                     op.reply(gio::MountOperationResult::Handled);
                 } else {
+                    // "No" has to be said in so many words: gvfs only looks at the choice (the first
+                    // one is "Yes", and that is what an operation that was never answered holds), not
+                    // at whether the question was aborted. The last choice is the refusal.
+                    let choices = args.get(2).and_then(|c| c.get::<Vec<String>>().ok()).map(|c| c.len()).unwrap_or(2);
+                    op.set_choice(choices.saturating_sub(1).max(1) as i32);
                     op.reply(gio::MountOperationResult::Aborted);
                 }
                 None
@@ -172,6 +210,10 @@ impl GioVfs {
             Err(e) if !e.is_empty() => {
                 if wrong.load(Ordering::SeqCst) {
                     return Err(FsError::new(t("Wrong username or password")));
+                }
+                if cert_differs.load(Ordering::SeqCst) {
+                    self.checked.store(false, Ordering::SeqCst);
+                    return Err(FsError::new(t("The server showed another certificate than the one FilesCtrl had just checked. Nothing was sent. If you replaced the certificate, forget the saved one in the server's settings; otherwise someone may be intercepting the connection.")));
                 }
                 Err(FsError::new(f("The server refused the connection: {error}", &[("error", &e)])))
             }

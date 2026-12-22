@@ -36,8 +36,12 @@ struct Form {
     insecure: adw::SwitchRow,
     cert_row: adw::ActionRow,
     cert_pin: RefCell<String>,
-    signing: adw::SwitchRow,
-    encrypt: adw::SwitchRow,
+    /// SMB: what the phone's SMB client does about signing and encryption (it can't be set per server).
+    smb_note: adw::ActionRow,
+    /// SMB: shown when the system part for Windows shares isn't installed.
+    smb_missing: adw::ActionRow,
+    smb_signing: bool,
+    smb_encrypt: bool,
     nfs_group: adw::PreferencesGroup,
     version: Cell<u32>,
     version_buttons: RefCell<Vec<(u32, gtk::ToggleButton)>>,
@@ -110,12 +114,12 @@ impl Form {
             private_key: self.private_key.borrow().clone(),
             host_key: self.host_key.borrow().clone(),
             cert_pin: if secure && insecure { self.cert_pin.borrow().clone() } else { String::new() },
-            smb_signing: self.signing.is_active(),
-            smb_encrypt: self.encrypt.is_active(),
+            smb_signing: self.smb_signing,
+            smb_encrypt: self.smb_encrypt,
             guest: ty == Proto::Smb && self.guest.is_active(),
             secure,
             insecure_tls: insecure,
-            http_accepted_host: if ty == Proto::WebDav && !secure { self.http_ok_host.borrow().trim().to_string() } else { String::new() },
+            http_accepted_host: if matches!(ty, Proto::WebDav | Proto::Ftp) && !secure { self.http_ok_host.borrow().trim().to_string() } else { String::new() },
             read_only: self.read_only.is_active(),
             timeout_sec: self.timeout.text().parse::<u32>().map(|v| v.clamp(2, 120)).unwrap_or(10),
             version: self.version.get(),
@@ -178,14 +182,14 @@ impl Form {
         let sub = if !secure && ty == Proto::WebDav {
             t("Not encrypted (HTTP). Your password and files are sent in the clear. Fine on your home network or VPN, risky anywhere else.")
         } else if !secure {
-            t("Off: your password and files travel unencrypted")
+            t("Not encrypted (FTP). Your password and files are sent in the clear. Fine on your home network or VPN, risky anywhere else.")
         } else if ty == Proto::Ftp {
             t("Explicit TLS on the normal FTP port")
         } else {
             ""
         };
         self.secure.set_subtitle(sub);
-        if !secure && ty == Proto::WebDav {
+        if !secure && tls_kind {
             self.secure.add_css_class("warning-row");
         } else {
             self.secure.remove_css_class("warning-row");
@@ -195,9 +199,10 @@ impl Form {
         self.cert_row.set_visible(tls_kind && secure && self.insecure.is_active() && !pin.is_empty());
         self.cert_row.set_subtitle(&pin);
         let guest = self.guest.is_active();
-        self.signing.set_visible(ty == Proto::Smb && !guest);
-        self.encrypt.set_visible(ty == Proto::Smb && !guest);
-        self.sec_group.set_visible(tls_kind || (ty == Proto::Smb && !guest));
+        let smb_ready = crate::fs::gio_vfs::smb_available();
+        self.smb_missing.set_visible(ty == Proto::Smb && !smb_ready);
+        self.smb_note.set_visible(ty == Proto::Smb && smb_ready);
+        self.sec_group.set_visible(tls_kind || ty == Proto::Smb);
         self.nfs_group.set_visible(ty == Proto::Nfs);
         self.login_group.set_visible(ty != Proto::Nfs);
         self.guest.set_visible(ty == Proto::Smb);
@@ -265,11 +270,11 @@ impl Form {
 
 type F = Rc<Form>;
 
-/// Runs [then] with the built server, after the one-time "unencrypted connection" question for plain HTTP.
+/// Runs [then] with the built server, after the one-time "unencrypted connection" question for plain HTTP or FTP.
 fn with_http_ok(fm: &F, then: Rc<dyn Fn(NetServer)>) {
     fm.normalize_address();
     let s = fm.build_server();
-    if !s.is_plain_http() || s.http_accepted() {
+    if !(s.is_plain_http() || s.is_plain_ftp()) || s.plain_accepted() {
         then(s);
         return;
     }
@@ -283,9 +288,14 @@ fn with_http_ok(fm: &F, then: Rc<dyn Fn(NetServer)>) {
 fn ask_http(fm: &F, on_accept: Rc<dyn Fn()>, on_cancel: Option<Rc<dyn Fn()>>) {
     let host = fm.host.text().trim().to_string();
     let host = if host.is_empty() { t("My NAS").to_string() } else { host };
-    let body = format!("{}\n\n{}", f("With HTTPS off, FilesCtrl connects to {host} over plain HTTP. Your username, password and every file you open or save are then sent unencrypted, and anyone on the network can read or change them. That's fine on your home network or over a VPN, but risky anywhere else.", &[("host", &host)]), t("Nothing is sent to this server until you choose Use HTTP. FilesCtrl asks again if you change the address."));
+    let ftp = fm.type_.get() == Proto::Ftp;
+    let body = if ftp {
+        format!("{}\n\n{}", f("Without FTPS, FilesCtrl connects to {host} over plain FTP. Your username, password and every file you open or save are then sent unencrypted, and anyone on the network can read or change them. That's fine on your home network or over a VPN, but risky anywhere else.", &[("host", &host)]), t("Nothing is sent to this server until you choose Use FTP. FilesCtrl asks again if you change the address."))
+    } else {
+        format!("{}\n\n{}", f("With HTTPS off, FilesCtrl connects to {host} over plain HTTP. Your username, password and every file you open or save are then sent unencrypted, and anyone on the network can read or change them. That's fine on your home network or over a VPN, but risky anywhere else.", &[("host", &host)]), t("Nothing is sent to this server until you choose Use HTTP. FilesCtrl asks again if you change the address."))
+    };
     let d = adw::AlertDialog::new(Some(t("Use an unencrypted connection?")), Some(&body));
-    d.add_responses(&[("cancel", t("Cancel")), ("ok", t("Use HTTP"))]);
+    d.add_responses(&[("cancel", t("Cancel")), ("ok", if ftp { t("Use FTP") } else { t("Use HTTP") })]);
     d.set_response_appearance("ok", adw::ResponseAppearance::Destructive);
     d.set_default_response(Some("cancel"));
     d.set_close_response("cancel");
@@ -409,8 +419,10 @@ pub fn open(win: &Window, id: Option<&str>) {
         insecure: adw::SwitchRow::builder().title(t("Accept self-signed certificates")).subtitle(t("For your own server with a certificate it made itself. You'll be asked to check its fingerprint once.")).active(b.insecure_tls).build(),
         cert_row: adw::ActionRow::builder().title(t("Trusted certificate (SHA-256)")).subtitle_lines(0).css_classes(["mono-sub"]).build(),
         cert_pin: RefCell::new(b.cert_pin.clone()),
-        signing: adw::SwitchRow::builder().title(t("Require signing")).subtitle(t("On by default. Refuses servers that don't sign their messages; turn off only for very old NAS boxes that fail to connect.")).active(b.smb_signing).build(),
-        encrypt: adw::SwitchRow::builder().title(t("Encrypt (SMB 3)")).subtitle(t("Encrypt all traffic. The server must support SMB 3 encryption.")).active(b.smb_encrypt).build(),
+        smb_note: adw::ActionRow::builder().title(t("Signing and encryption")).subtitle(t("Agreed between this phone's SMB client (Samba) and the server. FilesCtrl can't require them for a single server.")).subtitle_lines(0).build(),
+        smb_missing: adw::ActionRow::builder().title(t("Windows shares need an extra package")).subtitle(t("Install gvfs-smb to connect to SMB servers: sudo apk add gvfs-smb")).subtitle_lines(0).css_classes(["warning-row"]).build(),
+        smb_signing: b.smb_signing,
+        smb_encrypt: b.smb_encrypt,
         nfs_group: group(Some(t("NFS version")), Some(t("NFS trusts the IDs the client sends. Use the uid/gid that owns your files on the server (often 1000 on Linux, 1026+ on Synology). 0 only works if the export has no_root_squash."))),
         version: Cell::new(b.version),
         version_buttons: RefCell::new(vec![]),
@@ -540,8 +552,8 @@ pub fn open(win: &Window, id: Option<&str>) {
     let forget_cert = gtk::Button::builder().label(t("Forget")).css_classes(["flat"]).valign(gtk::Align::Center).build();
     fm.cert_row.add_suffix(&forget_cert);
     fm.sec_group.add(&fm.cert_row);
-    fm.sec_group.add(&fm.signing);
-    fm.sec_group.add(&fm.encrypt);
+    fm.sec_group.add(&fm.smb_note);
+    fm.sec_group.add(&fm.smb_missing);
     col.append(&fm.sec_group);
     let w = Rc::downgrade(&fm);
     forget_cert.connect_clicked(move |_| {
@@ -572,7 +584,7 @@ pub fn open(win: &Window, id: Option<&str>) {
         fm.result.set_visible(false);
         fm.update();
     });
-    for sw in [&fm.insecure, &fm.signing, &fm.encrypt, &fm.guest] {
+    for sw in [&fm.insecure, &fm.guest] {
         let w = Rc::downgrade(&fm);
         sw.connect_active_notify(move |_| {
             if let Some(fm) = w.upgrade() {

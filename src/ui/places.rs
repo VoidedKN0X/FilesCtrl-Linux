@@ -338,7 +338,11 @@ fn build(win: &Window, col: &gtk::Box) {
         let id = registry::net_id(&s.id);
         let connected = registry::connected(&s.id).is_some();
         let is_open = cur.as_ref().map(|c| c.vfs == id).unwrap_or(false);
-        let meta = if s.is_plain_http() { f("{place} · {note}", &[("place", &s.host), ("note", &t("Not encrypted (HTTP)"))]) } else { s.host.clone() };
+        let meta = if s.is_plain_http() {
+            f("{place} · {note}", &[("place", &s.host), ("note", &t("Not encrypted (HTTP)"))])
+        } else if s.is_plain_ftp() {
+            f("{place} · {note}", &[("place", &s.host), ("note", &t("Not encrypted (FTP)"))])
+        } else { s.host.clone() };
         let edit = gtk::Button::builder().icon_name("document-edit-symbolic").tooltip_text(f("Edit {name}", &[("name", &s.title())])).css_classes(["flat", "row-menu"]).build();
         let (w2, sid) = (win.clone(), s.id.clone());
         edit.connect_clicked(move |_| crate::ui::server_edit::open(&w2, Some(&sid)));

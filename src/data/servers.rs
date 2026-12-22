@@ -161,6 +161,14 @@ impl NetServer {
     pub fn is_plain_http(&self) -> bool {
         self.type_ == Proto::WebDav && !self.secure
     }
+    /// FTP without TLS.
+    pub fn is_plain_ftp(&self) -> bool {
+        self.type_ == Proto::Ftp && !self.secure
+    }
+    /// The user confirmed the unencrypted connection (HTTP or FTP) to this address in the form.
+    pub fn plain_accepted(&self) -> bool {
+        (self.is_plain_http() || self.is_plain_ftp()) && !self.http_accepted_host.trim().is_empty() && self.http_accepted_host.trim().eq_ignore_ascii_case(self.host.trim())
+    }
     pub fn http_accepted(&self) -> bool {
         self.is_plain_http() && !self.http_accepted_host.trim().is_empty() && self.http_accepted_host.trim().eq_ignore_ascii_case(self.host.trim())
     }

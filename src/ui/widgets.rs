@@ -160,6 +160,10 @@ impl BackBar {
         }
         hb.pack_start(&back);
         let tl = gtk::Label::builder().label(title).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["back-title"]).build();
+        // A long title (German "Netzwerk hinzufügen") is set a little smaller instead of being cut off.
+        if title.chars().count() > 16 {
+            tl.add_css_class("long");
+        }
         let sl = gtk::Label::builder().xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["back-sub"]).build();
         let tb = vbox(0);
         tb.set_valign(gtk::Align::Center);
@@ -255,7 +259,7 @@ pub fn message_view(icon_name: &str, title: &str, body: Option<&str>, action: Op
     tl.set_margin_top(4);
     b.append(&tl);
     if let Some(body) = body {
-        b.append(&gtk::Label::builder().label(body).wrap(true).justify(gtk::Justification::Center).max_width_chars(36).css_classes(["dim-label"]).build());
+        b.append(&gtk::Label::builder().label(body).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).justify(gtk::Justification::Center).max_width_chars(36).css_classes(["dim-label"]).build());
     }
     if let Some((l, on)) = action {
         let btn = gtk::Button::builder().label(l).css_classes(["pill", "suggested-action"]).halign(gtk::Align::Center).build();
