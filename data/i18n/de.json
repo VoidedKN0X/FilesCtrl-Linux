@@ -668,5 +668,14 @@
 "{what} failed: {error}{detail}": "{what} fehlgeschlagen: {error}{detail}",
 "{what}: {n} skipped ({first})": "{what}: {n} übersprungen ({first})",
 "{width} × {height} ({mp} MP)": "{width} × {height} ({mp} MP)",
-"…and {n} more": "…und {n} weitere"
+"…and {n} more": "…und {n} weitere",
+"No network connection": "Keine Netzwerkverbindung",
+"The server refused the connection": "Der Server hat die Verbindung abgelehnt",
+"The server didn't answer": "Der Server hat nicht geantwortet",
+"The connection was interrupted": "Die Verbindung wurde unterbrochen",
+"The server's name wasn't found": "Der Name des Servers wurde nicht gefunden",
+"The file or folder doesn't exist": "Die Datei oder der Ordner existiert nicht",
+"No permission to read or write there": "Keine Berechtigung, dort zu lesen oder zu schreiben",
+"There's no space left": "Es ist kein Speicherplatz mehr frei",
+"The port is already in use": "Der Port wird bereits verwendet"
 }

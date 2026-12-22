@@ -2,6 +2,7 @@
 //! FilesCtrl for Linux phones: a file manager that opens your network shares (NFS, SMB, SFTP,
 //! FTP and WebDAV), archives and Cryptomator vaults, on GTK4/libadwaita.
 
+mod plain;
 mod app;
 mod crypt;
 mod data;

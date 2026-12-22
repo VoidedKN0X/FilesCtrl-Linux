@@ -80,16 +80,16 @@ pub fn connect(host: &str, port: u16, timeout: u32) -> R<TcpStream> {
 pub fn probe(host: &str, port: u16, ftp_explicit: bool, timeout: u32) -> R<Probe> {
     let tcp = connect(host, port, timeout)?;
     if ftp_explicit {
-        let mut r = BufReader::new(tcp.try_clone().map_err(|e| FsError::new(e.to_string()))?);
-        let mut w = tcp.try_clone().map_err(|e| FsError::new(e.to_string()))?;
+        let mut r = BufReader::new(tcp.try_clone().map_err(|e| FsError::new(crate::plain::cause(&e.to_string())))?);
+        let mut w = tcp.try_clone().map_err(|e| FsError::new(crate::plain::cause(&e.to_string())))?;
         read_ftp_reply(&mut r)?;
-        w.write_all(b"AUTH TLS\r\n").map_err(|e| FsError::new(e.to_string()))?;
+        w.write_all(b"AUTH TLS\r\n").map_err(|e| FsError::new(crate::plain::cause(&e.to_string())))?;
         let code = read_ftp_reply(&mut r)?;
         if code != 234 {
             return Err(FsError::new(f("{what} failed: TLS error ({error})", &[("what", &t("Connecting")), ("error", &format!("AUTH TLS {code}"))])));
         }
     }
-    let sock = gio::Socket::from_fd(std::os::fd::OwnedFd::from(tcp)).map_err(|e| FsError::new(e.to_string()))?;
+    let sock = gio::Socket::from_fd(std::os::fd::OwnedFd::from(tcp)).map_err(|e| FsError::new(crate::plain::cause(&e.to_string())))?;
     let conn = sock.connection_factory_create_connection();
     let identity = gio::NetworkAddress::new(host, port);
     let tls = gio::TlsClientConnection::new(&conn, Some(&identity)).map_err(|e| FsError::new(f("{what} failed: TLS error ({error})", &[("what", &t("Connecting")), ("error", &e)])))?;

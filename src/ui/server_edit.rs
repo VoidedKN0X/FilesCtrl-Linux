@@ -691,7 +691,7 @@ pub fn open(win: &Window, id: Option<&str>) {
                         fm2.update();
                     }
                 }
-                Err(e) => fm2.message(&f("Couldn't read the key: {error}", &[("error", &e)])),
+                Err(e) => fm2.message(&f("Couldn't read the key: {error}", &[("error", &crate::plain::cause(&e.to_string()))])),
             }
         });
     });

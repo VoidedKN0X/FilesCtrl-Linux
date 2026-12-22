@@ -167,7 +167,9 @@ pub struct FsError {
 
 impl FsError {
     pub fn new(msg: impl Into<String>) -> Self {
-        FsError { kind: ErrKind::Other, msg: msg.into() }
+        // Whatever the system said behind the app's own words is put in plain words here, once.
+        let msg = msg.into();
+        FsError { kind: ErrKind::Other, msg: if msg.contains("(os error ") { crate::plain::tail(&msg) } else { msg } }
     }
     pub fn kind(kind: ErrKind, msg: impl Into<String>) -> Self {
         FsError { kind, msg: msg.into() }
@@ -199,7 +201,7 @@ impl FsError {
             K::DirectoryNotEmpty => FsError::kind(ErrKind::NotEmpty, f("{what} failed: folder isn't empty{detail}", &[("what", &what), ("detail", &"")])),
             K::StorageFull => FsError::new(f("{what} failed: no space left", &[("what", &what)])),
             K::ReadOnlyFilesystem => FsError::kind(ErrKind::ReadOnly, t("Read-only")),
-            _ => FsError::new(f("{what} failed: {error}", &[("what", &what), ("error", &e)])),
+            _ => FsError::new(f("{what} failed: {error}", &[("what", &what), ("error", &crate::plain::cause(&e.to_string()))])),
         }
     }
 }
@@ -522,9 +524,9 @@ pub fn copy_stream(from: &mut dyn Read, to: &mut dyn Write, mut progress: impl F
             Ok(0) => break,
             Ok(n) => n,
             Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
-            Err(e) => return Err(FsError::new(f("{what} failed: {error}", &[("what", &t("Reading")), ("error", &e)]))),
+            Err(e) => return Err(FsError::new(f("{what} failed: {error}", &[("what", &t("Reading")), ("error", &crate::plain::cause(&e.to_string()))]))),
         };
-        to.write_all(&buf[..n]).map_err(|e| FsError::new(f("{what} failed: {error}", &[("what", &t("Writing")), ("error", &e)])))?;
+        to.write_all(&buf[..n]).map_err(|e| FsError::new(f("{what} failed: {error}", &[("what", &t("Writing")), ("error", &crate::plain::cause(&e.to_string()))])))?;
         total += n as u64;
         if !progress(n as u64) {
             return Err(FsError::cancelled());

@@ -228,7 +228,7 @@ fn connect_error(s: &NetServer, detail: &str) -> FsError {
     } else if d.contains("timeout") || d.contains("timed out") {
         FsError::new(f("{what} failed: the server stopped responding", &[("what", &t("Connecting"))]))
     } else {
-        FsError::new(f("{what} failed: {error}", &[("what", &t("Connecting")), ("error", &detail)]))
+        FsError::new(f("{what} failed: {error}", &[("what", &t("Connecting")), ("error", &crate::plain::cause(&detail))]))
     }
 }
 
