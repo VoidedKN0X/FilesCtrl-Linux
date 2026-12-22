@@ -66,6 +66,8 @@ fn pad(title: &str, on_submit: Rc<dyn Fn(String)>, fingerprint: Option<Rc<dyn Fn
     root.set_valign(gtk::Align::Center);
     root.set_halign(gtk::Align::Center);
     root.set_margin_top(24);
+    root.set_margin_start(20);
+    root.set_margin_end(20);
     root.set_margin_bottom(24);
     let badge = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     badge.add_css_class("lock-badge");
@@ -77,7 +79,7 @@ fn pad(title: &str, on_submit: Rc<dyn Fn(String)>, fingerprint: Option<Rc<dyn Fn
     root.append(&badge);
     let brand = gtk::Label::builder().label("VKNXWORKS · CTRL").css_classes(["brand"]).build();
     root.append(&brand);
-    let tl = gtk::Label::builder().label(title).css_classes(["title-2"]).build();
+    let tl = gtk::Label::builder().label(title).css_classes(["title-2"]).wrap(true).justify(gtk::Justification::Center).build();
     root.append(&tl);
     let message = gtk::Label::builder().wrap(true).justify(gtk::Justification::Center).max_width_chars(32).css_classes(["dim-label"]).build();
     root.append(&message);

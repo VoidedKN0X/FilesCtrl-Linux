@@ -84,7 +84,10 @@ fn show(win: &Window, content: &gtk::Box, hashes: Vec<String>) {
             let texts = vbox(0);
             texts.set_hexpand(true);
             texts.append(&ctrl_label(name));
-            texts.append(&gtk::Label::builder().label(h.as_str()).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::Char).selectable(true).css_classes(["mono"]).build());
+            // No hyphen where a line breaks: it would look like a part of the checksum.
+            let plain = gtk::pango::AttrList::new();
+            plain.insert(gtk::pango::AttrInt::new_insert_hyphens(false));
+            texts.append(&gtk::Label::builder().label(h.as_str()).attributes(&plain).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::Char).selectable(true).css_classes(["mono"]).build());
             r.append(&texts);
             let b = gtk::Button::builder().icon_name("edit-copy-symbolic").tooltip_text(f("Copy {name}", &[("name", name)])).css_classes(["flat"]).valign(gtk::Align::Center).build();
             let (w, h2, n2) = (win.clone(), h.clone(), name.to_string());

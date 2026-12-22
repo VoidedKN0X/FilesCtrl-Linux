@@ -679,5 +679,15 @@
 "There's no space left": "Il n'y a plus d'espace libre",
 "The port is already in use": "Le port est déjà utilisé",
 "Counting files…": "Comptage des fichiers…",
-"Shared file": "Fichier partagé"
+"Shared file": "Fichier partagé",
+"Image": "Image",
+"Video": "Vidéo",
+"Audio": "Audio",
+"Text": "Texte",
+"Code": "Code",
+"Android app": "Application Android",
+"Document": "Document",
+"Spreadsheet": "Feuille de calcul",
+"Presentation": "Présentation",
+"File": "Fichier"
 }

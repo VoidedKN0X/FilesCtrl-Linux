@@ -361,6 +361,7 @@ pub fn danger_item(icon: &'static str, label: &str, on: impl Fn() + 'static) -> 
 pub fn popup_menu(anchor: &impl IsA<gtk::Widget>, items: Vec<Option<MenuItem>>) {
     let pop = gtk::Popover::builder().has_arrow(false).css_classes(["ctrl-menu"]).build();
     let b = vbox(0);
+    let mut labels: Vec<gtk::Label> = vec![];
     for it in items {
         let Some(it) = it else {
             b.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
@@ -368,7 +369,9 @@ pub fn popup_menu(anchor: &impl IsA<gtk::Widget>, items: Vec<Option<MenuItem>>) 
         };
         let row = hbox(14);
         row.append(&icon(it.icon, 18, &[]));
-        row.append(&gtk::Label::builder().label(&it.label).xalign(0.0).hexpand(true).build());
+        let label = gtk::Label::builder().label(&it.label).xalign(0.0).hexpand(true).build();
+        row.append(&label);
+        labels.push(label);
         let btn = gtk::Button::builder().child(&row).css_classes(["flat", "menu-entry"]).sensitive(it.enabled).build();
         if it.danger {
             btn.add_css_class("danger");
@@ -382,6 +385,12 @@ pub fn popup_menu(anchor: &impl IsA<gtk::Widget>, items: Vec<Option<MenuItem>>) 
         b.append(&btn);
     }
     let sc = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).max_content_height(520).child(&b).build();
+    // Large text: a menu wider than the window gets the window's width and its longer lines wrap.
+    let room = anchor.root().map(|r| r.width() - 28).unwrap_or(0);
+    if room > 0 && b.measure(gtk::Orientation::Horizontal, -1).1 > room {
+        labels.iter().for_each(|l| l.set_wrap(true));
+        b.set_width_request(room);
+    }
     pop.set_child(Some(&sc));
     pop.set_parent(anchor);
     pop.connect_closed(|p| {

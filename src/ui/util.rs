@@ -63,6 +63,12 @@ pub fn size(bytes: u64) -> String {
     format!("{s} {}", units[u])
 }
 
+/// 0.656 as "65.6%", with the language's decimal comma.
+pub fn percent(frac: f64) -> String {
+    let s = format!("{:.1}%", frac * 100.0);
+    if lang() == "en" { s } else { s.replace('.', ",") }
+}
+
 /// Today's date as yyyy-mm-dd (file names).
 pub fn today_iso() -> String {
     glib::DateTime::now_local().ok().and_then(|d| d.format("%Y-%m-%d").ok()).map(|s| s.to_string()).unwrap_or_default()

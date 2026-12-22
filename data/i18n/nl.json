@@ -679,5 +679,15 @@
 "There's no space left": "Er is geen ruimte meer vrij",
 "The port is already in use": "De poort is al in gebruik",
 "Counting files…": "Bestanden tellen…",
-"Shared file": "Gedeeld bestand"
+"Shared file": "Gedeeld bestand",
+"Image": "Afbeelding",
+"Video": "Video",
+"Audio": "Audio",
+"Text": "Tekst",
+"Code": "Code",
+"Android app": "Android-app",
+"Document": "Document",
+"Spreadsheet": "Rekenblad",
+"Presentation": "Presentatie",
+"File": "Bestand"
 }

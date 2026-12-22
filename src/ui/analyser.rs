@@ -294,7 +294,7 @@ fn bar_row(icon_name: &str, name: &str, bytes: u64, sub: Option<&str>, total: u6
     top.append(&texts);
     let nums = vbox(0);
     nums.append(&gtk::Label::builder().label(util::size(bytes)).xalign(1.0).css_classes(["mono"]).build());
-    nums.append(&gtk::Label::builder().label(format!("{:.1}%", frac * 100.0)).xalign(1.0).css_classes(["mono", "dim-label"]).build());
+    nums.append(&gtk::Label::builder().label(util::percent(frac)).xalign(1.0).css_classes(["mono", "dim-label"]).build());
     top.append(&nums);
     r.append(&top);
     r.append(&progress_line(frac));

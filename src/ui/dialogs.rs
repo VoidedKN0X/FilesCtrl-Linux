@@ -313,7 +313,7 @@ pub fn properties(win: &Window, e: FileEntry, on_changed: Rc<dyn Fn()>) {
         let disp = crate::ui::browser::display_path(&e.location());
         let where_ = if e.path == "/" { disp.clone() } else { crate::ui::browser::display_path(&e.parent_location()) };
         lb2.append(&prop_row(t("Location"), &where_, true));
-        lb2.append(&prop_row(t("Type"), &if e.is_dir { t("Folder").to_string() } else { format!("{:?} · {}", mime::kind(&e), e.mime()) }, false));
+        lb2.append(&prop_row(t("Type"), &if e.is_dir { t("Folder").to_string() } else { format!("{} · {}", kind_name(mime::kind(&e)), e.mime()) }, false));
         if e.is_dir {
             let row = prop_row(t("Size"), "", false);
             row.set_subtitle("");
@@ -443,3 +443,22 @@ pub fn delete(win: &Window, items: &[FileEntry], on: Rc<dyn Fn()>) {
 
 #[allow(dead_code)]
 fn unused(_: RefCell<()>) {}
+
+/// A kind of file in the phone's language.
+fn kind_name(k: mime::Kind) -> &'static str {
+    match k {
+        mime::Kind::Folder => t("Folder"),
+        mime::Kind::Image => t("Image"),
+        mime::Kind::Video => t("Video"),
+        mime::Kind::Audio => t("Audio"),
+        mime::Kind::Text => t("Text"),
+        mime::Kind::Code => t("Code"),
+        mime::Kind::Pdf => "PDF",
+        mime::Kind::Archive => t("Archive"),
+        mime::Kind::Apk => t("Android app"),
+        mime::Kind::Document => t("Document"),
+        mime::Kind::Sheet => t("Spreadsheet"),
+        mime::Kind::Slides => t("Presentation"),
+        mime::Kind::Other => t("File"),
+    }
+}

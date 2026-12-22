@@ -82,7 +82,7 @@ progressbar > trough > progress { background: var(--accent-bg-color); }
 .viewer-bar { background: rgba(0,0,0,0.45); padding: 8px 12px; }
 .on-dark, .on-dark label, .viewer-title { color: #FFFFFF; }
 .viewer-sub { color: rgba(255,255,255,0.7); }
-.viewer .square-button { border-color: rgba(255,255,255,0.18); }
+.viewer .square-button { background: #181C20; color: #FFFFFF; border-color: rgba(255,255,255,0.18); }
 .viewer .square-button.accent-icon { color: var(--accent-bg-color); }
 .player-steps { background: rgba(0,0,0,0.45); border-radius: 16px; padding: 6px; }
 .speed-button { min-height: 44px; padding: 0 14px; font-weight: 600; }

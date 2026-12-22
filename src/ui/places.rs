@@ -370,6 +370,7 @@ fn build(win: &Window, col: &gtk::Box) {
     let add = hbox(10);
     add.append(&icon("list-add-symbolic", 20, &["accent-icon"]));
     let tx = vbox(0);
+    tx.set_valign(gtk::Align::Center);
     tx.append(&gtk::Label::builder().label(t("Add network")).xalign(0.0).css_classes(["file-name", "strong"]).build());
     tx.append(&gtk::Label::builder().label(t("NFS, SMB, SFTP, FTP or WebDAV")).xalign(0.0).css_classes(["file-meta"]).build());
     add.append(&tx);
