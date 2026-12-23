@@ -4,6 +4,10 @@ What changed in each release of FilesCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FilesCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.13 (2026-12-23)
+
+"Forgot PIN?" now asks twice, forgets the saved passwords and keys first and takes the lock off last. If the app is stopped halfway, the reset is finished at the next start, before anything is shown. Your locations and files stay. Long messages are no longer cut off with large text.
+
 ## v1.0.12 (2026-12-22)
 
 The app opens about twice as fast

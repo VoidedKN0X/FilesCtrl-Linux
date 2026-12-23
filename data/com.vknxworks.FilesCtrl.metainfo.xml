@@ -63,6 +63,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.13" date="2026-12-23">
+      <description>
+        <p>"Forgot PIN?" now asks twice, forgets the saved passwords and keys first and takes the lock off last. If the app is stopped halfway, the reset is finished at the next start, before anything is shown. Your locations and files stay. Long messages are no longer cut off with large text.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/FilesCtrl-Linux/releases/tag/v1.0.13</url>
+    </release>
     <release version="1.0.12" date="2026-12-22">
       <description>
         <p>The app opens about twice as fast</p>
