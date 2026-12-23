@@ -22,6 +22,7 @@ pub fn open(win: &Window, items: Vec<FileEntry>, taken: HashSet<String>, done: R
     let find = gtk::Entry::new();
     let replace = gtk::Entry::new();
     let match_case = gtk::CheckButton::with_label(t("Match upper and lower case"));
+    crate::ui::widgets::wrap_check(&match_case);
     let template = gtk::Entry::builder().text(NAME).build();
     let start = gtk::Entry::builder().text("1").input_purpose(gtk::InputPurpose::Digits).build();
     body.append(&field(t("Find"), &find, None));

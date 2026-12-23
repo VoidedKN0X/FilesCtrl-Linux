@@ -284,6 +284,7 @@ fn backup_group(win: &Window, col: &gtk::Box) {
 fn ask_export(win: &Window) {
     let d = adw::AlertDialog::new(Some(t("Save settings to a file")), Some(t("The settings are saved as a JSON file in a place you choose. Servers and bookmarks are included only if you tick the box: then their addresses, ports, user names, folders and options are in the file, readable by anyone who has it.")));
     let check = gtk::CheckButton::builder().label(t("Include servers and bookmarks (without passwords or keys)")).build();
+    crate::ui::widgets::wrap_check(&check);
     d.set_extra_child(Some(&check));
     d.add_responses(&[("cancel", t("Cancel")), ("ok", t("Choose a file"))]);
     d.set_response_appearance("ok", adw::ResponseAppearance::Suggested);
