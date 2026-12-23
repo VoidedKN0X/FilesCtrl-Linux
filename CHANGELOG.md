@@ -4,6 +4,10 @@ What changed in each release of FilesCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FilesCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.15 (2026-12-23)
+
+"Forgot PIN?" now erases everything FilesCtrl keeps on this phone (network locations, saved passwords, bookmarks, folder shortcuts, settings) after your phone's password, and says exactly what goes, as on Android; cut off halfway, it finishes at the next start. Your own files are never touched.
+
 ## v1.0.14 (2026-12-23)
 
 The settings now say correctly that your phone checks the fingerprint, and that saved passwords are encrypted with a key in your phone's keyring.

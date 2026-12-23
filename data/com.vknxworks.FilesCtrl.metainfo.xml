@@ -63,6 +63,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.15" date="2026-12-23">
+      <description>
+        <p>"Forgot PIN?" now erases everything FilesCtrl keeps on this phone (network locations, saved passwords, bookmarks, folder shortcuts, settings) after your phone's password, and says exactly what goes, as on Android; cut off halfway, it finishes at the next start. Your own files are never touched.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/FilesCtrl-Linux/releases/tag/v1.0.15</url>
+    </release>
     <release version="1.0.14" date="2026-12-23">
       <description>
         <p>The settings now say correctly that your phone checks the fingerprint, and that saved passwords are encrypted with a key in your phone's keyring.</p>

@@ -1,6 +1,6 @@
 [package]
 name = "filesctrl"
-version = "1.0.14"
+version = "1.0.15"
 edition = "2024"
 license = "GPL-3.0-only"
 description = "FilesCtrl for Linux phones: a file manager that opens your network shares (GTK4/libadwaita)"
