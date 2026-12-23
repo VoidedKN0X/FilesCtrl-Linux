@@ -110,7 +110,7 @@ pub fn vault_unlock(win: &Window, title: &str, wrong: bool, message: Option<Stri
     b.append(&label(&body, if error { &["error"] } else { &[] }));
     let pw = password_entry(t("Password"));
     b.append(&pw);
-    let remember = adw::SwitchRow::builder().title(t("Remember the password on this phone")).subtitle(t("Saved encrypted with the phone's secure hardware, and with your app lock PIN while the lock is on.")).build();
+    let remember = adw::SwitchRow::builder().title(t("Remember the password on this phone")).subtitle(t("Saved encrypted with a key in the phone's keyring, and with your app lock PIN while the lock is on.")).build();
     remember.set_subtitle_lines(0);
     let lb = gtk::ListBox::builder().css_classes(["boxed-list"]).selection_mode(gtk::SelectionMode::None).build();
     lb.append(&remember);
