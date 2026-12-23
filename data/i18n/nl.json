@@ -477,7 +477,6 @@
 "That password didn't work. Try again.": "Dat wachtwoord werkte niet. Probeer opnieuw.",
 "That server no longer exists": "Die server bestaat niet meer",
 "That's a folder": "Dat is een map",
-"The PIN can't be recovered, because it encrypts the saved passwords and keys of your network locations. FilesCtrl will turn the app lock off and forget those passwords and keys. The locations stay; you'll enter their passwords again.": "De pincode kan niet hersteld worden, omdat ze de bewaarde wachtwoorden en sleutels van je netwerklocaties versleutelt. FilesCtrl zet de app-vergrendeling uit en vergeet die wachtwoorden en sleutels. De locaties blijven; je voert hun wachtwoorden opnieuw in.",
 "The PINs didn't match. Start again.": "De pincodes kwamen niet overeen. Begin opnieuw.",
 "The WebDAV address on the server. Nextcloud: /remote.php/dav/files/USERNAME": "Het WebDAV-adres op de server. Nextcloud: /remote.php/dav/files/GEBRUIKERSNAAM",
 "The encrypted files of this folder are missing from the vault. Cryptomator's health check can repair it.": "De versleutelde bestanden van deze map ontbreken in de kluis. De gezondheidscontrole van Cryptomator kan dat herstellen.",
@@ -689,5 +688,13 @@
 "Document": "Document",
 "Spreadsheet": "Rekenblad",
 "Presentation": "Presentatie",
-"File": "Bestand"
+"File": "Bestand",
+"The PIN can't be recovered, because it encrypts the saved passwords and keys of your network locations. FilesCtrl will forget those passwords and keys, and the saved passwords of your vaults, and then turn the app lock off. The locations stay, and so do all your files.": "De pincode kan niet worden hersteld, omdat die de bewaarde wachtwoorden en sleutels van je netwerklocaties versleutelt. FilesCtrl vergeet die wachtwoorden en sleutels, en de bewaarde wachtwoorden van je kluizen, en zet daarna de app-vergrendeling uit. De locaties blijven staan, en al je bestanden ook.",
+"Forget passwords and reset?": "Wachtwoorden vergeten en resetten?",
+"You'll enter the passwords of your network locations again.": "Je voert de wachtwoorden van je netwerklocaties opnieuw in.",
+"The copy that is still running stops.": "De kopie die nog bezig is, stopt.",
+"Forget and reset": "Vergeten en resetten",
+"Something went wrong": "Er ging iets mis",
+"Continue": "Doorgaan",
+"Not everything could be deleted, so the app lock stays on. Try again.": "Niet alles kon worden gewist, dus de app-vergrendeling blijft aan. Probeer het opnieuw."
 }

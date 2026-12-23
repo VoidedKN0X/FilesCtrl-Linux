@@ -47,8 +47,10 @@ pub fn forget(vault_id: &str) {
     with(|m| m.remove(vault_id), true);
 }
 
-pub fn forget_all() {
-    with(|m| m.clear(), true);
+/// True when none is left on disk.
+pub fn forget_all() -> bool {
+    *CACHE.lock().unwrap() = None;
+    std::fs::remove_file(path()).is_ok() || !path().exists()
 }
 
 /// After the app lock was turned on or off (see [servers::rewrap]).

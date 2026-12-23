@@ -477,7 +477,6 @@
 "That password didn't work. Try again.": "Dieses Passwort hat nicht funktioniert. Versuche es noch einmal.",
 "That server no longer exists": "Diesen Server gibt es nicht mehr",
 "That's a folder": "Das ist ein Ordner",
-"The PIN can't be recovered, because it encrypts the saved passwords and keys of your network locations. FilesCtrl will turn the app lock off and forget those passwords and keys. The locations stay; you'll enter their passwords again.": "Die PIN kann nicht wiederhergestellt werden, weil sie die gespeicherten Passwörter und Schlüssel deiner Netzwerkorte verschlüsselt. FilesCtrl schaltet die App-Sperre aus und vergisst diese Passwörter und Schlüssel. Die Orte bleiben; du gibst ihre Passwörter erneut ein.",
 "The PINs didn't match. Start again.": "Die PINs stimmen nicht überein. Fang noch einmal an.",
 "The WebDAV address on the server. Nextcloud: /remote.php/dav/files/USERNAME": "Die WebDAV-Adresse auf dem Server. Nextcloud: /remote.php/dav/files/BENUTZERNAME",
 "The encrypted files of this folder are missing from the vault. Cryptomator's health check can repair it.": "Die verschlüsselten Dateien dieses Ordners fehlen im Tresor. Die Integritätsprüfung von Cryptomator kann ihn reparieren.",
@@ -689,5 +688,13 @@
 "Document": "Dokument",
 "Spreadsheet": "Tabelle",
 "Presentation": "Präsentation",
-"File": "Datei"
+"File": "Datei",
+"The PIN can't be recovered, because it encrypts the saved passwords and keys of your network locations. FilesCtrl will forget those passwords and keys, and the saved passwords of your vaults, and then turn the app lock off. The locations stay, and so do all your files.": "Die PIN kann nicht wiederhergestellt werden, weil sie die gespeicherten Passwörter und Schlüssel deiner Netzwerkorte verschlüsselt. FilesCtrl vergisst diese Passwörter und Schlüssel und die gespeicherten Passwörter deiner Tresore und schaltet dann die App-Sperre aus. Die Orte bleiben, und alle deine Dateien auch.",
+"Forget passwords and reset?": "Passwörter vergessen und zurücksetzen?",
+"You'll enter the passwords of your network locations again.": "Du gibst die Passwörter deiner Netzwerkorte erneut ein.",
+"The copy that is still running stops.": "Der noch laufende Kopiervorgang wird beendet.",
+"Forget and reset": "Zurücksetzen",
+"Something went wrong": "Etwas ist schiefgelaufen",
+"Continue": "Weiter",
+"Not everything could be deleted, so the app lock stays on. Try again.": "Nicht alles konnte gelöscht werden, daher bleibt die App-Sperre an. Versuch es erneut."
 }

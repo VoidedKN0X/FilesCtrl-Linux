@@ -112,8 +112,8 @@ Part of the Ctrl series by VKNXWorks.
   survive restarts) and optional fingerprint unlock through fprintd; lock again as soon as you leave, after
   1, 5 or 15 minutes or 1 hour away, or only when the app restarts. While locked, saved passwords stay
   encrypted with the PIN, every server connection no running operation needs is closed, and your servers
-  disappear from other apps' file choosers. "Forgot PIN?" turns the lock off and forgets the saved
-  passwords and keys (the servers stay)
+  disappear from other apps' file choosers. "Forgot PIN?" (asked twice) forgets the saved
+  passwords and keys first and turns the lock off last, also when it is cut off halfway (the servers stay)
 - **English, Dutch, French and German**, following the phone's language
 - **Ctrl Tonal look**, as in FilesCtrl 1.21 for Android: every screen built from deep tones of one colour
   family (soft light ones in light mode), cards and settings lists as solid rounded blocks one tone above

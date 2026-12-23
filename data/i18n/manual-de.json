@@ -16,5 +16,13 @@
 "Zoom out": "Verkleinern",
 "{app} opens folders now. Tap to use FilesCtrl": "{app} öffnet gerade Ordner. Tippe, um FilesCtrl zu verwenden",
 "{n} files copied to the clipboard: paste them into the other app": "{n} Dateien in die Zwischenablage kopiert: füge sie in der anderen App ein",
-"{n}% used": "{n} % belegt"
+"{n}% used": "{n} % belegt",
+"The PIN can't be recovered, because it encrypts the saved passwords and keys of your network locations. FilesCtrl will forget those passwords and keys, and the saved passwords of your vaults, and then turn the app lock off. The locations stay, and so do all your files.": "Die PIN kann nicht wiederhergestellt werden, weil sie die gespeicherten Passwörter und Schlüssel deiner Netzwerkorte verschlüsselt. FilesCtrl vergisst diese Passwörter und Schlüssel und die gespeicherten Passwörter deiner Tresore und schaltet dann die App-Sperre aus. Die Orte bleiben, und alle deine Dateien auch.",
+"Forget passwords and reset?": "Passwörter vergessen und zurücksetzen?",
+"You'll enter the passwords of your network locations again.": "Du gibst die Passwörter deiner Netzwerkorte erneut ein.",
+"The copy that is still running stops.": "Der noch laufende Kopiervorgang wird beendet.",
+"Forget and reset": "Vergessen und zurücksetzen",
+"Something went wrong": "Etwas ist schiefgelaufen",
+"Continue": "Weiter",
+"Not everything could be deleted, so the app lock stays on. Try again.": "Nicht alles konnte gelöscht werden, daher bleibt die App-Sperre an. Versuch es erneut."
 }

@@ -477,7 +477,6 @@
 "That password didn't work. Try again.": "Ce mot de passe n'a pas fonctionné. Réessayez.",
 "That server no longer exists": "Ce serveur n'existe plus",
 "That's a folder": "C'est un dossier",
-"The PIN can't be recovered, because it encrypts the saved passwords and keys of your network locations. FilesCtrl will turn the app lock off and forget those passwords and keys. The locations stay; you'll enter their passwords again.": "Le code PIN ne peut pas être récupéré, car il chiffre les mots de passe et clés enregistrés de vos emplacements réseau. FilesCtrl désactivera le verrouillage et oubliera ces mots de passe et clés. Les emplacements restent ; vous saisirez à nouveau leurs mots de passe.",
 "The PINs didn't match. Start again.": "Les codes PIN ne correspondent pas. Recommencez.",
 "The WebDAV address on the server. Nextcloud: /remote.php/dav/files/USERNAME": "L'adresse WebDAV sur le serveur. Nextcloud : /remote.php/dav/files/NOM_UTILISATEUR",
 "The encrypted files of this folder are missing from the vault. Cryptomator's health check can repair it.": "Les fichiers chiffrés de ce dossier manquent dans le coffre. La vérification d'intégrité de Cryptomator peut le réparer.",
@@ -689,5 +688,13 @@
 "Document": "Document",
 "Spreadsheet": "Feuille de calcul",
 "Presentation": "Présentation",
-"File": "Fichier"
+"File": "Fichier",
+"The PIN can't be recovered, because it encrypts the saved passwords and keys of your network locations. FilesCtrl will forget those passwords and keys, and the saved passwords of your vaults, and then turn the app lock off. The locations stay, and so do all your files.": "Le code PIN ne peut pas être récupéré, car il chiffre les mots de passe et clés enregistrés de vos emplacements réseau. FilesCtrl oubliera ces mots de passe et clés, ainsi que les mots de passe enregistrés de vos coffres, puis désactivera le verrouillage. Les emplacements restent, et tous vos fichiers aussi.",
+"Forget passwords and reset?": "Oublier les mots de passe et réinitialiser ?",
+"You'll enter the passwords of your network locations again.": "Vous saisirez à nouveau les mots de passe de vos emplacements réseau.",
+"The copy that is still running stops.": "La copie en cours s'arrête.",
+"Forget and reset": "Oublier et réinitialiser",
+"Something went wrong": "Une erreur s'est produite",
+"Continue": "Continuer",
+"Not everything could be deleted, so the app lock stays on. Try again.": "Tout n'a pas pu être effacé, le verrouillage reste donc activé. Réessayez."
 }

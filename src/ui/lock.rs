@@ -208,6 +208,7 @@ pub fn lock_screen(win: &Window) {
     let done = {
         let (w, pc) = (win.clone(), page_cell.clone());
         Rc::new(move || {
+            crate::data::reset::cancel();
             lock::unlocked();
             if let Some(p) = pc.borrow().as_ref() {
                 close_page(w.nav(), p);
@@ -260,7 +261,15 @@ pub fn lock_screen(win: &Window) {
     pad_cell.replace(Some(p.clone()));
     p.set_message(if lock::fingerprint_enabled() && lock::pin_required() { t("Enter your PIN. It's needed after a restart and every 72 hours.") } else { t("Enter your PIN") }, false);
     let w = win.clone();
-    p.bottom.append(&flat(t("Forgot PIN?"), move |_| forgot(&w)));
+    if crate::data::reset::failed() {
+        p.set_message(t("Not everything could be deleted, so the app lock stays on. Try again."), true);
+    }
+    let weak = Rc::downgrade(&p);
+    p.bottom.append(&flat(t("Forgot PIN?"), move |_| {
+        if let Some(p) = weak.upgrade() {
+            forgot(&w, &p);
+        }
+    }));
     if lock::lockout_remaining() > 0 {
         lockout_ticker(&p);
     }
@@ -274,25 +283,23 @@ pub fn lock_screen(win: &Window) {
 }
 
 /// "Forgot PIN?": the PIN can't be recovered, because it encrypts the saved passwords and keys of
-/// the network locations. The lock goes off and those passwords and keys are forgotten; the
-/// locations stay. (There is no API to ask for the phone's own screen lock first; see the README.)
-fn forgot(win: &Window) {
-    let w = win.clone();
-    confirm(win.widget(), t("Forgot your PIN?"), t("The PIN can't be recovered, because it encrypts the saved passwords and keys of your network locations. FilesCtrl will turn the app lock off and forget those passwords and keys. The locations stay; you'll enter their passwords again."), t("Reset"), true, move || {
-        let w2 = w.clone();
-        rt::spawn_local(async move {
-            rt::run(lock::reset()).await;
-            rt::thread(|| {
-                crate::data::servers::forget_secrets();
-                crate::data::vaultpw::forget_all();
-                crate::data::servers::rewrap(None);
-            })
-            .await;
-            lock::unlocked();
-            crate::events::emit(&crate::events::Event::Lock);
-            crate::events::emit(&crate::events::Event::Servers);
-            w2.unlocked();
-            w2.show_main();
+/// the network locations. Those are forgotten, then the lock goes off ([crate::data::reset]); the
+/// locations stay. Asked twice. (There is no API to ask for the phone's own screen lock first; see
+/// the README.)
+fn forgot(win: &Window, p: &Rc<Pad>) {
+    let (w, p) = (win.clone(), p.clone());
+    confirm(win.widget(), t("Forgot your PIN?"), t("The PIN can't be recovered, because it encrypts the saved passwords and keys of your network locations. FilesCtrl will forget those passwords and keys, and the saved passwords of your vaults, and then turn the app lock off. The locations stay, and so do all your files."), t("Continue"), true, move || {
+        let p = p.clone();
+        let running = crate::ops::running() > 0;
+        let more = if running { format!("\n\n{}", t("The copy that is still running stops.")) } else { String::new() };
+        confirm(w.widget(), t("Forget passwords and reset?"), &format!("{}{more}", t("You'll enter the passwords of your network locations again.")), t("Forget and reset"), true, move || {
+            let p = p.clone();
+            p.set_enabled(false);
+            rt::spawn_local(async move {
+                crate::data::reset::start().await;
+                p.set_enabled(true);
+                p.set_message(t("Something went wrong"), true);
+            });
         });
     });
 }
