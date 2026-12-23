@@ -34,7 +34,6 @@
 "Ask for an app PIN (and optionally your fingerprint) when opening FilesCtrl. While locked, saved passwords and keys stay encrypted with the PIN, and your servers don't show in other apps' file pickers. Copies and moves that are already running finish.": "Vraag een app-pincode (en eventueel je vingerafdruk) wanneer je FilesCtrl opent. Zolang de app vergrendeld is, blijven bewaarde wachtwoorden en sleutels versleuteld met de pincode en verschijnen je servers niet in de bestandskiezers van andere apps. Kopieën en verplaatsingen die al bezig zijn, worden afgewerkt.",
 "Asked your launcher to add {name}": "Je launcher werd gevraagd {name} toe te voegen",
 "At least {n} digits, different from your phone's PIN.": "Minstens {n} cijfers, anders dan de pincode van je telefoon.",
-"At least {n} digits, different from your phone's PIN. If you forget it, the saved passwords and keys of your network locations are lost (the locations stay).": "Minstens {n} cijfers, anders dan de pincode van je telefoon. Als je ze vergeet, ben je de bewaarde wachtwoorden en sleutels van je netwerklocaties kwijt (de locaties blijven).",
 "At least {n} digits, separate from your phone's PIN": "Minstens {n} cijfers, los van de pincode van je telefoon",
 "Auto": "Automatisch",
 "Auto tries NFSv3 first, then NFSv4.": "Automatisch probeert eerst NFSv3, dan NFSv4.",
@@ -689,12 +688,14 @@
 "Spreadsheet": "Rekenblad",
 "Presentation": "Presentatie",
 "File": "Bestand",
-"The PIN can't be recovered, because it encrypts the saved passwords and keys of your network locations. FilesCtrl will forget those passwords and keys, and the saved passwords of your vaults, and then turn the app lock off. The locations stay, and so do all your files.": "De pincode kan niet worden hersteld, omdat die de bewaarde wachtwoorden en sleutels van je netwerklocaties versleutelt. FilesCtrl vergeet die wachtwoorden en sleutels, en de bewaarde wachtwoorden van je kluizen, en zet daarna de app-vergrendeling uit. De locaties blijven staan, en al je bestanden ook.",
-"Forget passwords and reset?": "Wachtwoorden vergeten en resetten?",
-"You'll enter the passwords of your network locations again.": "Je voert de wachtwoorden van je netwerklocaties opnieuw in.",
-"The copy that is still running stops.": "De kopie die nog bezig is, stopt.",
-"Forget and reset": "Vergeten en resetten",
 "Something went wrong": "Er ging iets mis",
 "Continue": "Doorgaan",
-"Not everything could be deleted, so the app lock stays on. Try again.": "Niet alles kon worden gewist, dus de app-vergrendeling blijft aan. Probeer het opnieuw."
+"Not everything could be deleted, so the app lock stays on. Try again.": "Niet alles kon worden gewist, dus de app-vergrendeling blijft aan. Probeer het opnieuw.",
+"The PIN can't be recovered. The app lock can only go together with everything it protects. On this phone, FilesCtrl erases:\n\n• your network locations, with their addresses and user names\n• the passwords and keys saved for them and for your vaults\n• your bookmarks and what FilesCtrl remembers of what you opened\n• the folder shortcuts it made in the app grid\n• FilesCtrl's other settings\n\nYour own files are never touched: not on this phone, not in your vaults and not on your servers. A copy or move that is still running stops. FilesCtrl then starts again, as if it was just installed. You'll confirm with your phone's password first.": "De pincode kan niet worden hersteld. De app-vergrendeling kan alleen weg samen met alles wat ze beschermt. Op deze telefoon wist FilesCtrl:\n\n• je netwerklocaties, met hun adressen en gebruikersnamen\n• de wachtwoorden en sleutels die daarvoor en voor je kluizen bewaard zijn\n• je bladwijzers en wat FilesCtrl onthoudt van wat je opende\n• de mapsnelkoppelingen die het in het appoverzicht maakte\n• de andere instellingen van FilesCtrl\n\nJe eigen bestanden blijven altijd staan: op deze telefoon, in je kluizen en op je servers. Een kopie of verplaatsing die nog bezig is, stopt. Daarna start FilesCtrl opnieuw, alsof het net geïnstalleerd is. Je bevestigt eerst met het wachtwoord van je telefoon.",
+"This can't be undone. FilesCtrl starts again, as if it was just installed.": "Dit kan niet ongedaan gemaakt worden. FilesCtrl start opnieuw, alsof het net geïnstalleerd is.",
+"Erase it for good?": "Definitief wissen?",
+"Erase everything": "Alles wissen",
+"Couldn't delete everything, so the app lock stays on. Try again.": "Kon niet alles verwijderen, dus de app-vergrendeling blijft aan. Probeer het opnieuw.",
+"At least {n} digits, different from your phone's PIN. If you forget it, the only way on is to erase everything in FilesCtrl.": "Minstens {n} cijfers, anders dan de pincode van je telefoon. Vergeet je ze, dan kun je alleen verder door alles in FilesCtrl te wissen.",
+"Couldn't confirm it's you": "Kon niet bevestigen dat jij het bent"
 }

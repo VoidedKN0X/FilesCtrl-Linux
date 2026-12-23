@@ -282,21 +282,36 @@ pub fn lock_screen(win: &Window) {
     }
 }
 
-/// "Forgot PIN?": the PIN can't be recovered, because it encrypts the saved passwords and keys of
-/// the network locations. Those are forgotten, then the lock goes off ([crate::data::reset]); the
-/// locations stay. Asked twice. (There is no API to ask for the phone's own screen lock first; see
-/// the README.)
+/// "Forgot PIN?": everything FilesCtrl keeps goes, then the lock ([crate::data::reset]); no file of
+/// yours is touched. Asked twice, then the phone's own password.
 fn forgot(win: &Window, p: &Rc<Pad>) {
     let (w, p) = (win.clone(), p.clone());
-    confirm(win.widget(), t("Forgot your PIN?"), t("The PIN can't be recovered, because it encrypts the saved passwords and keys of your network locations. FilesCtrl will forget those passwords and keys, and the saved passwords of your vaults, and then turn the app lock off. The locations stay, and so do all your files."), t("Continue"), true, move || {
+    confirm(win.widget(), t("Forgot your PIN?"), t("The PIN can't be recovered. The app lock can only go together with everything it protects. On this phone, FilesCtrl erases:\n\n• your network locations, with their addresses and user names\n• the passwords and keys saved for them and for your vaults\n• your bookmarks and what FilesCtrl remembers of what you opened\n• the folder shortcuts it made in the app grid\n• FilesCtrl's other settings\n\nYour own files are never touched: not on this phone, not in your vaults and not on your servers. A copy or move that is still running stops. FilesCtrl then starts again, as if it was just installed. You'll confirm with your phone's password first."), t("Continue"), true, move || {
         let p = p.clone();
-        let running = crate::ops::running() > 0;
-        let more = if running { format!("\n\n{}", t("The copy that is still running stops.")) } else { String::new() };
-        confirm(w.widget(), t("Forget passwords and reset?"), &format!("{}{more}", t("You'll enter the passwords of your network locations again.")), t("Forget and reset"), true, move || {
+        confirm(w.widget(), t("Erase it for good?"), t("This can't be undone. FilesCtrl starts again, as if it was just installed."), t("Erase everything"), true, move || {
             let p = p.clone();
             p.set_enabled(false);
             rt::spawn_local(async move {
-                crate::data::reset::start().await;
+                // Only the phone's owner may reset it: the phone's own password, through its polkit prompt.
+                if !crate::data::guard::phone_password().await {
+                    p.set_enabled(true);
+                    p.set_message(t("Couldn't confirm it's you"), true);
+                    return;
+                }
+                if crate::data::reset::note() {
+                    // Copies that are still running stop first.
+                    for t in crate::ops::tasks() {
+                        crate::ops::cancel(t.id);
+                    }
+                    for _ in 0..50 {
+                        if crate::ops::running() == 0 {
+                            break;
+                        }
+                        glib::timeout_future(std::time::Duration::from_millis(100)).await;
+                    }
+                }
+                // Everything is deleted at the next start, which is now (reset.rs).
+                crate::data::reset::start();
                 p.set_enabled(true);
                 p.set_message(t("Something went wrong"), true);
             });
@@ -402,7 +417,7 @@ fn flow_page(win: &Window, title: &str, intro: String, verify_current: bool, ver
 }
 
 pub fn enable(win: &Window) {
-    flow_page(win, t("Choose an app PIN"), f("At least {n} digits, different from your phone's PIN. If you forget it, the saved passwords and keys of your network locations are lost (the locations stay).", &[("n", &PIN_MIN)]), false, false, Rc::new(|pin| Box::pin(async move {
+    flow_page(win, t("Choose an app PIN"), f("At least {n} digits, different from your phone's PIN. If you forget it, the only way on is to erase everything in FilesCtrl.", &[("n", &PIN_MIN)]), false, false, Rc::new(|pin| Box::pin(async move {
         let ok = rt::run(lock::set_up(pin)).await;
         if ok {
             // Saved passwords and keys are now also encrypted with the lock's key.

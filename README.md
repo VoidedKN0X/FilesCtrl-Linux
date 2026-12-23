@@ -112,8 +112,9 @@ Part of the Ctrl series by VKNXWorks.
   survive restarts) and optional fingerprint unlock through fprintd; lock again as soon as you leave, after
   1, 5 or 15 minutes or 1 hour away, or only when the app restarts. While locked, saved passwords stay
   encrypted with the PIN, every server connection no running operation needs is closed, and your servers
-  disappear from other apps' file choosers. "Forgot PIN?" (asked twice) forgets the saved
-  passwords and keys first and turns the lock off last, also when it is cut off halfway (the servers stay)
+  disappear from other apps' file choosers. "Forgot PIN?" (asked twice, then the
+  phone's password) erases everything FilesCtrl keeps and turns the lock off last, also when it is cut off
+  halfway; your files are never touched
 - **English, Dutch, French and German**, following the phone's language
 - **Ctrl Tonal look**, as in FilesCtrl 1.21 for Android: every screen built from deep tones of one colour
   family (soft light ones in light mode), cards and settings lists as solid rounded blocks one tone above
@@ -191,7 +192,7 @@ and encryption switches** aren't shown: gvfs's SMB client (Samba) negotiates sig
 the server itself and can't be told per server, so the server form says that instead of showing switches
 that do nothing (a server's values from an Android backup are kept and go back into the next backup). **NFS 4.2** connects as NFSv4 (libnfs has no minor
 version choice). **The phone's screen lock for "Forgot PIN?"**: there is no API for apps to ask for it, so
-the reset is confirmed in the app. **Android's Keystore** maps to the keyring (gnome-keyring). **Per-app
+it asks for the phone's password. **Android's Keystore** maps to the keyring (gnome-keyring). **Per-app
 language** is an Android setting; FilesCtrl follows the phone's language. **Installing APKs** you tap
 isn't possible on Linux: they open like any other zip-based file. **Colour from wallpaper**: Phosh
 offers apps no wallpaper colours (Material You), so FilesCtrl works its tones out from the accent colour

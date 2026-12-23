@@ -62,15 +62,29 @@ pub fn pin(name: &str, loc: &Location) -> bool {
     std::fs::write(dir.join(format!("{}.shortcut-{tag}.desktop", crate::app_id())), text).is_ok()
 }
 
+/// "Forgot PIN?": every folder shortcut and the bookmarks on the app icon go.
+pub fn forget_all() {
+    let start = format!("{}.shortcut-", crate::app_id());
+    for e in std::fs::read_dir(apps_dir()).into_iter().flatten().flatten() {
+        if e.file_name().to_str().is_some_and(|n| n.starts_with(&start) && n.ends_with(".desktop")) {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+    write_actions(vec![]);
+}
+
 const MARK: &str = "X-FilesCtrl-Bookmark-Actions";
 
 /// Rewrites the bookmark actions of FilesCtrl's own desktop entry in ~/.local/share/applications
 /// (only when it is installed there).
 pub fn bookmarks_changed() {
+    let on = crate::data::settings::load().launcher_bookmarks;
+    write_actions(if on { crate::data::bookmarks::all().into_iter().filter(|b| b.location().is_some_and(|l| can_pin(&l))).take(4).collect() } else { vec![] });
+}
+
+fn write_actions(marks: Vec<crate::data::bookmarks::Bookmark>) {
     let path = apps_dir().join(format!("{}.desktop", crate::app_id()));
     let Ok(text) = std::fs::read_to_string(&path) else { return };
-    let on = crate::data::settings::load().launcher_bookmarks;
-    let marks: Vec<_> = if on { crate::data::bookmarks::all().into_iter().filter(|b| b.location().is_some_and(|l| can_pin(&l))).take(4).collect() } else { vec![] };
     // Drop the old bookmark actions.
     let mut out = String::new();
     let mut skip = false;

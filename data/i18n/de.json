@@ -34,7 +34,6 @@
 "Ask for an app PIN (and optionally your fingerprint) when opening FilesCtrl. While locked, saved passwords and keys stay encrypted with the PIN, and your servers don't show in other apps' file pickers. Copies and moves that are already running finish.": "Beim Öffnen von FilesCtrl nach einer App-PIN (und optional deinem Fingerabdruck) fragen. Solange gesperrt, bleiben gespeicherte Passwörter und Schlüssel mit der PIN verschlüsselt, und deine Server erscheinen nicht in den Dateiauswahlen anderer Apps. Bereits laufende Kopier- und Verschiebevorgänge werden abgeschlossen.",
 "Asked your launcher to add {name}": "Dein Launcher wurde gebeten, {name} hinzuzufügen",
 "At least {n} digits, different from your phone's PIN.": "Mindestens {n} Ziffern, nicht dieselbe wie die PIN deines Smartphones.",
-"At least {n} digits, different from your phone's PIN. If you forget it, the saved passwords and keys of your network locations are lost (the locations stay).": "Mindestens {n} Ziffern, nicht dieselbe wie die PIN deines Smartphones. Wenn du sie vergisst, gehen die gespeicherten Passwörter und Schlüssel deiner Netzwerkorte verloren (die Orte bleiben).",
 "At least {n} digits, separate from your phone's PIN": "Mindestens {n} Ziffern, getrennt von der PIN des Smartphones",
 "Auto": "Auto",
 "Auto tries NFSv3 first, then NFSv4.": "Auto versucht zuerst NFSv3, dann NFSv4.",
@@ -689,12 +688,14 @@
 "Spreadsheet": "Tabelle",
 "Presentation": "Präsentation",
 "File": "Datei",
-"The PIN can't be recovered, because it encrypts the saved passwords and keys of your network locations. FilesCtrl will forget those passwords and keys, and the saved passwords of your vaults, and then turn the app lock off. The locations stay, and so do all your files.": "Die PIN kann nicht wiederhergestellt werden, weil sie die gespeicherten Passwörter und Schlüssel deiner Netzwerkorte verschlüsselt. FilesCtrl vergisst diese Passwörter und Schlüssel und die gespeicherten Passwörter deiner Tresore und schaltet dann die App-Sperre aus. Die Orte bleiben, und alle deine Dateien auch.",
-"Forget passwords and reset?": "Passwörter vergessen und zurücksetzen?",
-"You'll enter the passwords of your network locations again.": "Du gibst die Passwörter deiner Netzwerkorte erneut ein.",
-"The copy that is still running stops.": "Der noch laufende Kopiervorgang wird beendet.",
-"Forget and reset": "Zurücksetzen",
 "Something went wrong": "Etwas ist schiefgelaufen",
 "Continue": "Weiter",
-"Not everything could be deleted, so the app lock stays on. Try again.": "Nicht alles konnte gelöscht werden, daher bleibt die App-Sperre an. Versuch es erneut."
+"Not everything could be deleted, so the app lock stays on. Try again.": "Nicht alles konnte gelöscht werden, daher bleibt die App-Sperre an. Versuch es erneut.",
+"The PIN can't be recovered. The app lock can only go together with everything it protects. On this phone, FilesCtrl erases:\n\n• your network locations, with their addresses and user names\n• the passwords and keys saved for them and for your vaults\n• your bookmarks and what FilesCtrl remembers of what you opened\n• the folder shortcuts it made in the app grid\n• FilesCtrl's other settings\n\nYour own files are never touched: not on this phone, not in your vaults and not on your servers. A copy or move that is still running stops. FilesCtrl then starts again, as if it was just installed. You'll confirm with your phone's password first.": "Die PIN lässt sich nicht wiederherstellen. Die App-Sperre kann nur zusammen mit allem verschwinden, was sie schützt. Auf diesem Smartphone löscht FilesCtrl:\n\n• deine Netzwerkorte mit ihren Adressen und Benutzernamen\n• die dafür und für deine Tresore gespeicherten Passwörter und Schlüssel\n• deine Lesezeichen und was sich FilesCtrl von Geöffnetem merkt\n• die Ordnerverknüpfungen, die es im App-Raster angelegt hat\n• die übrigen Einstellungen von FilesCtrl\n\nDeine eigenen Dateien bleiben immer unberührt: auf diesem Smartphone, in deinen Tresoren und auf deinen Servern. Ein noch laufendes Kopieren oder Verschieben bricht ab. FilesCtrl startet danach neu, wie frisch installiert. Du bestätigst zuerst mit dem Passwort deines Smartphones.",
+"This can't be undone. FilesCtrl starts again, as if it was just installed.": "Das lässt sich nicht rückgängig machen. FilesCtrl startet neu, wie frisch installiert.",
+"Erase it for good?": "Endgültig löschen?",
+"Erase everything": "Alles löschen",
+"Couldn't delete everything, so the app lock stays on. Try again.": "Es konnte nicht alles gelöscht werden, daher bleibt die App-Sperre an. Versuche es noch einmal.",
+"At least {n} digits, different from your phone's PIN. If you forget it, the only way on is to erase everything in FilesCtrl.": "Mindestens {n} Ziffern, nicht dieselbe wie die PIN deines Smartphones. Vergisst du sie, geht es nur weiter, wenn du alles in FilesCtrl löschst.",
+"Couldn't confirm it's you": "Es ließ sich nicht bestätigen, dass du es bist"
 }

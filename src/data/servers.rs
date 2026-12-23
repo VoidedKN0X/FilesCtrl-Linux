@@ -408,23 +408,6 @@ pub fn rewrap(old_lock_key: Option<[u8; 32]>) {
     let _ = persist(&s);
 }
 
-/// "Forgot PIN?": every saved password and key goes; the servers stay. True when that is on disk.
-pub fn forget_secrets() -> bool {
-    let mut s = STORE.lock().unwrap();
-    ensure(&mut s);
-    if s.unreadable {
-        // The keyring answers and still the file can't be opened: it never will be, passwords and all.
-        let gone = crate::data::guard::mark_load(crate::app_id()).is_ok() && std::fs::remove_file(path()).is_ok();
-        s.unreadable = !gone;
-        return gone;
-    }
-    for x in s.list.iter_mut() {
-        x.password.clear();
-        x.private_key.clear();
-    }
-    s.list.is_empty() || persist(&s).is_ok()
-}
-
 /// "Try again" on the unreadable card.
 pub fn retry() {
     let mut s = STORE.lock().unwrap();
