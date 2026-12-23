@@ -13,17 +13,50 @@
   </developer>
   <description>
     <p>FilesCtrl is a file manager that opens your network shares: NFS, SMB, SFTP, FTP/FTPS and WebDAV are built in, with archives opened like folders, Cryptomator vaults, one-way sync and a storage analyser.</p>
+    <p xml:lang="nl">FilesCtrl is een bestandsbeheerder die je netwerkmappen opent: NFS, SMB, SFTP, FTP/FTPS en WebDAV zijn ingebouwd, met archieven die als mappen opengaan, Cryptomator-kluizen, synchronisatie in één richting en een opslaganalyse.</p>
+    <p xml:lang="fr">FilesCtrl est un gestionnaire de fichiers qui ouvre vos partages réseau : NFS, SMB, SFTP, FTP/FTPS et WebDAV sont intégrés, avec des archives ouvertes comme des dossiers, les coffres Cryptomator, la synchronisation à sens unique et une analyse du stockage.</p>
+    <p xml:lang="de">FilesCtrl ist ein Dateimanager, der deine Netzwerkfreigaben öffnet: NFS, SMB, SFTP, FTP/FTPS und WebDAV sind eingebaut, dazu Archive, die sich wie Ordner öffnen, Cryptomator-Tresore, Synchronisierung in eine Richtung und eine Speicheranalyse.</p>
     <p>It is the Linux port of FilesCtrl for Android, written natively in Rust with GTK 4 and libadwaita.</p>
+    <p xml:lang="nl">Het is de Linux-versie van FilesCtrl voor Android, rechtstreeks in Rust geschreven met GTK 4 en libadwaita.</p>
+    <p xml:lang="fr">C'est la version Linux de FilesCtrl pour Android, écrite nativement en Rust avec GTK 4 et libadwaita.</p>
+    <p xml:lang="de">Es ist die Linux-Version von FilesCtrl für Android, nativ in Rust mit GTK 4 und libadwaita geschrieben.</p>
     <ul>
       <li>Local storage, SD cards, USB drives and MTP devices</li>
+      <li xml:lang="nl">Lokale opslag, sd-kaarten, usb-sticks en MTP-apparaten</li>
+      <li xml:lang="fr">Stockage local, cartes SD, clés USB et appareils MTP</li>
+      <li xml:lang="de">Lokaler Speicher, SD-Karten, USB-Laufwerke und MTP-Geräte</li>
       <li>NFS, SMB, SFTP (with jump hosts), FTP/FTPS and WebDAV servers, with checked host keys and certificates</li>
+      <li xml:lang="nl">Servers met NFS, SMB, SFTP (ook via tussenservers), FTP/FTPS en WebDAV, met gecontroleerde hostsleutels en certificaten</li>
+      <li xml:lang="fr">Serveurs NFS, SMB, SFTP (avec serveurs relais), FTP/FTPS et WebDAV, avec vérification des clés d'hôte et des certificats</li>
+      <li xml:lang="de">NFS-, SMB-, SFTP- (auch über Sprungserver), FTP/FTPS- und WebDAV-Server, mit geprüften Host-Schlüsseln und Zertifikaten</li>
       <li>Copy, move, rename and delete in the background, with a transfers list</li>
+      <li xml:lang="nl">Kopiëren, verplaatsen, hernoemen en verwijderen op de achtergrond, met een lijst van overdrachten</li>
+      <li xml:lang="fr">Copie, déplacement, renommage et suppression en arrière-plan, avec une liste des transferts</li>
+      <li xml:lang="de">Kopieren, Verschieben, Umbenennen und Löschen im Hintergrund, mit einer Übertragungsliste</li>
       <li>One-way folder sync with a dry run</li>
+      <li xml:lang="nl">Mappen in één richting synchroniseren, met een proefronde</li>
+      <li xml:lang="fr">Synchronisation de dossiers à sens unique, avec essai à blanc</li>
+      <li xml:lang="de">Ordner in eine Richtung synchronisieren, mit Probelauf</li>
       <li>Storage analyser and batch rename</li>
+      <li xml:lang="nl">Opslaganalyse en veel bestanden tegelijk hernoemen</li>
+      <li xml:lang="fr">Analyse du stockage et renommage par lots</li>
+      <li xml:lang="de">Speicheranalyse und Umbenennen vieler Dateien zugleich</li>
       <li>Archives (ZIP, 7z, RAR, TAR, ISO and more) opened like folders, and compression with AES</li>
+      <li xml:lang="nl">Archieven (ZIP, 7z, RAR, TAR, ISO en meer) die als mappen opengaan, en inpakken met AES</li>
+      <li xml:lang="fr">Archives (ZIP, 7z, RAR, TAR, ISO et plus) ouvertes comme des dossiers, et compression avec AES</li>
+      <li xml:lang="de">Archive (ZIP, 7z, RAR, TAR, ISO und mehr), die sich wie Ordner öffnen, und Packen mit AES</li>
       <li>Cryptomator vaults</li>
+      <li xml:lang="nl">Cryptomator-kluizen</li>
+      <li xml:lang="fr">Coffres Cryptomator</li>
+      <li xml:lang="de">Cryptomator-Tresore</li>
       <li>Tabs, picture and PDF viewers, a text editor and checksums</li>
+      <li xml:lang="nl">Tabbladen, weergave van afbeeldingen en pdf's, een teksteditor en controlesommen</li>
+      <li xml:lang="fr">Onglets, visionneuses d'images et de PDF, éditeur de texte et sommes de contrôle</li>
+      <li xml:lang="de">Tabs, Bild- und PDF-Betrachter, ein Texteditor und Prüfsummen</li>
       <li>App lock, in English, Dutch, French and German</li>
+      <li xml:lang="nl">App-vergrendeling, in het Engels, Nederlands, Frans en Duits</li>
+      <li xml:lang="fr">Verrouillage de l'app, en anglais, néerlandais, français et allemand</li>
+      <li xml:lang="de">App-Sperre, auf Englisch, Niederländisch, Französisch und Deutsch</li>
     </ul>
   </description>
   <launchable type="desktop-id">com.vknxworks.FilesCtrl.desktop</launchable>
