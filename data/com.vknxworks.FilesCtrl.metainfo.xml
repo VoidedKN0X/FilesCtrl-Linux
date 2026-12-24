@@ -96,6 +96,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.19" date="2026-12-24">
+      <description>
+        <p>A text file with unsaved changes stays open while FilesCtrl is locked; its changes were lost. Security: while FilesCtrl is locked, windows that open are hidden too.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/FilesCtrl-Linux/releases/tag/v1.0.19</url>
+    </release>
     <release version="1.0.18" date="2026-12-24">
       <description>
         <p>With the app lock on "As soon as you leave", opening a menu no longer locks FilesCtrl. Leaving the app still does.</p>

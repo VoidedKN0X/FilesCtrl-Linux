@@ -4,6 +4,10 @@ What changed in each release of FilesCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FilesCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.19 (2026-12-24)
+
+A text file with unsaved changes stays open while FilesCtrl is locked; its changes were lost. Security: while FilesCtrl is locked, windows that open are hidden too.
+
 ## v1.0.18 (2026-12-24)
 
 With the app lock on "As soon as you leave", opening a menu no longer locks FilesCtrl. Leaving the app still does.
