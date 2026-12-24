@@ -408,6 +408,7 @@ pub fn popup_menu(anchor: &impl IsA<gtk::Widget>, items: Vec<Option<MenuItem>>) 
 pub fn name_dialog(parent: &impl IsA<gtk::Widget>, title: &str, initial: &str, confirm_label: &str, on: impl Fn(String) + 'static) {
     let d = adw::AlertDialog::new(Some(title), None);
     let entry = gtk::Entry::builder().text(initial).activates_default(true).build();
+    entry.update_property(&[gtk::accessible::Property::Label(title)]);
     let err = label("", &["error", "caption"]);
     err.set_visible(false);
     let b = vbox(6);

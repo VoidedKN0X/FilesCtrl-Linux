@@ -75,7 +75,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     card.set_margin_top(10);
     card.set_margin_bottom(14);
     card.set_margin_start(4);
-    let tile = gtk::Box::builder().css_classes(["avatar-tile"]).build();
+    let tile = gtk::Box::builder().css_classes(["avatar-tile"]).hexpand(false).valign(gtk::Align::Center).build();
     let ini = gtk::Label::builder().label(initials_of(&name)).css_classes(["avatar-initials"]).hexpand(true).build();
     tile.append(&ini);
     card.append(&tile);

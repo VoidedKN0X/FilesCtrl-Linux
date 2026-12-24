@@ -157,6 +157,7 @@ impl Window {
                 if lock::needs_unlock() {
                     me.show_lock();
                 }
+                crate::data::away::here();
             }
         });
         // Back with the keyboard or the phone's back gesture: the browser goes back first.
