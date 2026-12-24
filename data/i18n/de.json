@@ -1,4 +1,10 @@
 {
+"This phone's keyring isn't answering, so this can't be saved now. Try again in a moment.": "Der Schlüsselbund dieses Telefons antwortet nicht, daher kann das gerade nicht gespeichert werden. Versuche es gleich noch einmal.",
+"This phone's keyring isn't answering, and it keeps the key that opens them. Nothing is lost: they come back by themselves when the keyring answers. Files on this phone work as usual.": "Der Schlüsselbund dieses Telefons antwortet nicht, und er verwahrt den Schlüssel, der sie öffnet. Nichts ist verloren: Sie kommen von selbst zurück, sobald der Schlüsselbund antwortet. Dateien auf diesem Telefon funktionieren wie gewohnt.",
+"The saved password can't be read from this phone's keyring now. Try again in a moment; if it stays like this, enter the password again.": "Das gespeicherte Passwort kann gerade nicht aus dem Schlüsselbund dieses Telefons gelesen werden. Versuche es gleich noch einmal; bleibt es so, gib das Passwort erneut ein.",
+"This phone's keyring didn't answer, so the lock is still on. Try again.": "Der Schlüsselbund dieses Telefons hat nicht geantwortet, daher ist die Sperre noch an. Versuche es erneut.",
+"What this phone kept to check your PIN with is gone, so no PIN can be checked. Your PIN isn't wrong. \"Forgot PIN?\" starts over.": "Was dieses Telefon zum Prüfen deiner PIN aufbewahrt hat, ist weg, daher kann keine PIN mehr geprüft werden. Deine PIN ist nicht falsch. Mit „PIN vergessen?“ fängst du neu an.",
+"This phone's keyring didn't answer, so the PIN couldn't be checked. Try again.": "Der Schlüsselbund dieses Telefons hat nicht geantwortet, daher konnte die PIN nicht geprüft werden. Versuche es erneut.",
 " · ": " · ",
 "\"{name}\" already exists": "„{name}“ existiert bereits",
 "10 seconds back": "10 Sekunden zurück",

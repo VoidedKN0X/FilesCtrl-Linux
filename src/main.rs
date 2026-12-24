@@ -91,6 +91,7 @@ fn main() -> glib::ExitCode {
     let _ = rt::rt();
     // "Forgot PIN?": what it started is finished before anything shows.
     data::reset::finish();
+    data::sealed::start();
     // The app lock's state in the keyring and in the app's files are brought in line, off the start
     // path (it asks the keyring). A lock that was taken off by deleting a file comes back on.
     std::thread::spawn(|| {

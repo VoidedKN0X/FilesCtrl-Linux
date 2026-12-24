@@ -78,6 +78,10 @@ const MARK: &str = "X-FilesCtrl-Bookmark-Actions";
 /// Rewrites the bookmark actions of FilesCtrl's own desktop entry in ~/.local/share/applications
 /// (only when it is installed there).
 pub fn bookmarks_changed() {
+    if crate::data::bookmarks::unreadable() {
+        // Not known now which there are: the ones in the app grid stay.
+        return;
+    }
     let on = crate::data::settings::load().launcher_bookmarks;
     write_actions(if on { crate::data::bookmarks::all().into_iter().filter(|b| b.location().is_some_and(|l| can_pin(&l))).take(4).collect() } else { vec![] });
 }

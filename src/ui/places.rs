@@ -467,11 +467,13 @@ fn unreadable_card(win: &Window) -> gtk::Box {
     let b = vbox(6);
     b.add_css_class("unreadable-card");
     b.append(&label(t("Can't open your saved servers and bookmarks"), &["strong"]));
-    b.append(&label(t("They are stored encrypted on this phone, and the key that opens them is missing from the phone's secure storage or no longer matches. Nothing has been deleted or changed. Try again first; restarting the phone can help too. Files on this phone work as usual."), &["dim-label"]));
+    let silent = crate::data::sealed::silent();
+    b.append(&label(if silent { t("This phone's keyring isn't answering, and it keeps the key that opens them. Nothing is lost: they come back by themselves when the keyring answers. Files on this phone work as usual.") } else { t("They are stored encrypted on this phone, and the key that opens them is missing from the phone's secure storage or no longer matches. Nothing has been deleted or changed. Try again first; restarting the phone can help too. Files on this phone work as usual.") }, &["dim-label"]));
     let row = hbox(8);
     row.append(&flat(t("Try again"), |_| {
         rt::spawn_local(async {
             rt::thread(|| {
+                crate::data::sealed::try_now();
                 servers::retry();
                 bookmarks::retry();
             })
@@ -479,12 +481,15 @@ fn unreadable_card(win: &Window) -> gtk::Box {
         });
     }));
     let w = win.clone();
-    row.append(&flat(t("Start without them"), move |_| {
+    let without = flat(t("Start without them"), move |_| {
         confirm(w.widget(), t("Start without your saved servers and bookmarks?"), t("Only do this if trying again doesn't help. What can't be opened is kept aside on this phone, not deleted, but FilesCtrl won't show it. You can then add your servers and bookmarks again."), t("Start without them"), true, || {
             servers::start_empty();
             bookmarks::start_empty();
         });
-    }));
+    });
+    // (Not while the keyring is only silent: they may be back in a moment.)
+    without.set_visible(!silent);
+    row.append(&without);
     b.append(&row);
     b
 }

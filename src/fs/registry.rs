@@ -45,6 +45,10 @@ pub fn get(id: &str) -> R<Arc<dyn Vfs>> {
             return Err(FsError::kind(super::ErrKind::AppLocked, t("FilesCtrl is locked. Open it and unlock it first.")));
         }
         let Some(server) = servers::get(sid) else { return Err(FsError::new(t("That server no longer exists"))) };
+        // (Never tried without its password: that would count as a wrong one at the server.)
+        if crate::data::servers::secret_unread(sid) {
+            return Err(FsError::new(t("The saved password can't be read from this phone's keyring now. Try again in a moment; if it stays like this, enter the password again.")));
+        }
         let v: Arc<dyn Vfs> = match server.type_ {
             Proto::Nfs => Arc::new(nfs::NfsVfs::new(server)),
             Proto::Sftp => Arc::new(sftp::SftpVfs::new(server)),

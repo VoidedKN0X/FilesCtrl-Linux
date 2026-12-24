@@ -150,6 +150,7 @@ impl Window {
                 lock::left_app();
                 me.start_vault_timer();
             } else {
+                crate::data::sealed::try_now();
                 if let Some(id) = me.0.vault_timer.borrow_mut().take() {
                     id.remove();
                 }

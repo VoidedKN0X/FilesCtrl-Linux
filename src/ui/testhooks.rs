@@ -70,8 +70,8 @@ pub fn open(w: &Window, name: &str) {
             crate::rt::spawn_local(async move {
                 let ok = crate::rt::run(crate::data::lock::set_up(pin)).await;
                 crate::rt::thread(|| {
-                    crate::data::servers::rewrap(None);
-                    crate::data::vaultpw::rewrap(None);
+                    crate::data::servers::rewrap(None, crate::data::lock::key());
+                    crate::data::vaultpw::rewrap(None, crate::data::lock::key());
                 })
                 .await;
                 w2.toast(if ok { "lock on" } else { "lock failed" });

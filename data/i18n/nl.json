@@ -1,4 +1,10 @@
 {
+"This phone's keyring isn't answering, so this can't be saved now. Try again in a moment.": "De sleutelbos van deze telefoon antwoordt niet, dus dit kan nu niet worden bewaard. Probeer het zo opnieuw.",
+"This phone's keyring isn't answering, and it keeps the key that opens them. Nothing is lost: they come back by themselves when the keyring answers. Files on this phone work as usual.": "De sleutelbos van deze telefoon antwoordt niet, en die bewaart de sleutel die ze opent. Er is niets verloren: ze komen vanzelf terug als de sleutelbos antwoordt. Bestanden op deze telefoon werken zoals altijd.",
+"The saved password can't be read from this phone's keyring now. Try again in a moment; if it stays like this, enter the password again.": "Het bewaarde wachtwoord kan nu niet uit de sleutelbos van deze telefoon worden gelezen. Probeer het zo opnieuw; blijft het zo, geef het wachtwoord dan opnieuw in.",
+"This phone's keyring didn't answer, so the lock is still on. Try again.": "De sleutelbos van deze telefoon antwoordde niet, dus de vergrendeling staat nog aan. Probeer het opnieuw.",
+"What this phone kept to check your PIN with is gone, so no PIN can be checked. Your PIN isn't wrong. \"Forgot PIN?\" starts over.": "Wat deze telefoon bewaarde om je pincode mee te controleren is weg, dus geen enkele pincode kan nog worden gecontroleerd. Je pincode is niet fout. Met \"Pincode vergeten?\" begin je opnieuw.",
+"This phone's keyring didn't answer, so the PIN couldn't be checked. Try again.": "De sleutelbos van deze telefoon antwoordde niet, dus de pincode kon niet worden gecontroleerd. Probeer het opnieuw.",
 " · ": " · ",
 "\"{name}\" already exists": "\"{name}\" bestaat al",
 "10 seconds back": "10 seconden terug",

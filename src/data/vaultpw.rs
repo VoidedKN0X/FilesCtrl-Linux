@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 
-use crate::data::{keys, paths, servers};
+use crate::data::{paths, servers};
 
 static CACHE: Mutex<Option<BTreeMap<String, String>>> = Mutex::new(None);
 
@@ -53,22 +53,16 @@ pub fn forget_all() -> bool {
     std::fs::remove_file(path()).is_ok() || !path().exists()
 }
 
-/// After the app lock was turned on or off (see [servers::rewrap]).
-pub fn rewrap(old_lock_key: Option<[u8; 32]>) {
+/// Re-encrypts every secret from the lock's key [from] to [to] (None: without the lock). What can't
+/// be opened stays as it is. False: it couldn't be saved.
+pub fn rewrap(from: Option<[u8; 32]>, to: Option<[u8; 32]>) -> bool {
     with(
         |m| {
             for v in m.values_mut() {
-                let cred = match v.strip_prefix("L1:") {
-                    Some(body) => old_lock_key.and_then(|k| keys::unb64(body).and_then(|d| keys::open(&k, &d))).and_then(|p| String::from_utf8(p).ok()).unwrap_or_default(),
-                    None => v.clone(),
-                };
-                *v = match (crate::data::lock::enabled(), crate::data::lock::key()) {
-                    (true, Some(k)) if !cred.is_empty() => format!("L1:{}", keys::b64(&keys::seal(&k, cred.as_bytes()))),
-                    _ => cred,
-                };
+                *v = servers::rewrapped(v, from, to);
             }
-            m.retain(|_, v| !v.is_empty());
         },
         true,
     );
+    true
 }

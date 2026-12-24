@@ -4,6 +4,7 @@
 //! data key ([crate::data::sealed]); the switches and choices are plain values.
 
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde::{Deserialize, Serialize};
 
@@ -136,18 +137,26 @@ pub fn reset() {
     update(|s| *s = Settings::default());
 }
 
+/// The keyring didn't answer when the open tabs were wanted.
+static TABS_UNREAD: AtomicBool = AtomicBool::new(false);
+
 /// The open tabs (unsealed); "" when there are none or they can't be opened.
 pub fn tabs() -> String {
-    crate::data::sealed::open(&load().tabs).unwrap_or_default()
+    let tabs = crate::data::sealed::open(&load().tabs);
+    TABS_UNREAD.store(tabs.is_none() && crate::data::sealed::silent(), Ordering::SeqCst);
+    tabs.unwrap_or_default()
 }
 pub fn set_tabs(v: &str) {
-    let sealed = crate::data::sealed::seal(v);
-    update(|s| s.tabs = sealed);
+    // (Tabs that couldn't be read at the start stay for the next time.)
+    if let Some(sealed) = crate::data::sealed::seal(v, &load().tabs).filter(|_| !TABS_UNREAD.load(Ordering::SeqCst)) {
+        update(|s| s.tabs = sealed);
+    }
 }
 pub fn last_save_to() -> String {
     crate::data::sealed::open(&load().last_save_to).unwrap_or_default()
 }
 pub fn set_last_save_to(v: &str) {
-    let sealed = crate::data::sealed::seal(v);
-    update(|s| s.last_save_to = sealed);
+    if let Some(sealed) = crate::data::sealed::seal(v, &load().last_save_to) {
+        update(|s| s.last_save_to = sealed);
+    }
 }

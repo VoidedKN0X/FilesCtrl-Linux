@@ -1,4 +1,10 @@
 {
+"This phone's keyring isn't answering, so this can't be saved now. Try again in a moment.": "Le trousseau de clés de ce téléphone ne répond pas, l'enregistrement est donc impossible pour le moment. Réessayez dans un instant.",
+"This phone's keyring isn't answering, and it keeps the key that opens them. Nothing is lost: they come back by themselves when the keyring answers. Files on this phone work as usual.": "Le trousseau de clés de ce téléphone ne répond pas, or il garde la clé qui les ouvre. Rien n'est perdu : ils reviennent dès que le trousseau répond. Les fichiers de ce téléphone fonctionnent normalement.",
+"The saved password can't be read from this phone's keyring now. Try again in a moment; if it stays like this, enter the password again.": "Le mot de passe enregistré ne peut pas être lu dans le trousseau de ce téléphone pour le moment. Réessayez dans un instant ; si cela persiste, saisissez-le à nouveau.",
+"This phone's keyring didn't answer, so the lock is still on. Try again.": "Le trousseau de clés de ce téléphone n'a pas répondu, le verrouillage est donc toujours actif. Réessayez.",
+"What this phone kept to check your PIN with is gone, so no PIN can be checked. Your PIN isn't wrong. \"Forgot PIN?\" starts over.": "Ce que ce téléphone gardait pour vérifier votre code a disparu : aucun code ne peut plus être vérifié. Votre code n'est pas faux. « Code PIN oublié ? » permet de recommencer.",
+"This phone's keyring didn't answer, so the PIN couldn't be checked. Try again.": "Le trousseau de clés de ce téléphone n'a pas répondu, le code PIN n'a donc pas pu être vérifié. Réessayez.",
 " · ": " · ",
 "\"{name}\" already exists": "« {name} » existe déjà",
 "10 seconds back": "Reculer de 10 secondes",

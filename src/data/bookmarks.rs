@@ -53,7 +53,9 @@ fn persist(s: &Store) -> Result<(), String> {
         return Err(t("Your bookmarks can't be opened right now. Go to Places and tap Try again first.").into());
     }
     let json = serde_json::to_string(&s.list).unwrap_or_default();
-    paths::write_atomic(&path(), sealed::seal(&json).as_bytes()).map_err(|e| e.to_string())
+    let old = std::fs::read_to_string(path()).unwrap_or_default();
+    let Some(text) = sealed::seal(&json, &old) else { return Err(t("This phone's keyring isn't answering, so this can't be saved now. Try again in a moment.").into()) };
+    paths::write_atomic(&path(), text.as_bytes()).map_err(|e| e.to_string())
 }
 
 fn changed() {

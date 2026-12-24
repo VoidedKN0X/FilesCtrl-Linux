@@ -243,8 +243,7 @@ pub fn decrypt_secret(enc: &str) -> Option<String> {
         }
         None => enc.to_string(),
     };
-    let p = keys::decrypt_secret(&cred);
-    if p.is_empty() { None } else { Some(p) }
+    keys::decrypt_secret(&cred).ok().flatten().filter(|p| !p.is_empty())
 }
 
 // ---------- The store ----------
@@ -286,7 +285,9 @@ fn persist(s: &Store) -> Result<(), String> {
         return Err(t("Your saved servers can't be opened right now, so nothing can be saved next to them. Go to Places and tap Try again first.").into());
     }
     let json = serde_json::to_string(&Disk { list: s.list.clone() }).unwrap_or_default();
-    paths::write_atomic(&path(), sealed::seal(&json).as_bytes()).map_err(|e| e.to_string())
+    let old = std::fs::read_to_string(path()).unwrap_or_default();
+    let Some(text) = sealed::seal(&json, &old) else { return Err(t("This phone's keyring isn't answering, so this can't be saved now. Try again in a moment.").into()) };
+    paths::write_atomic(&path(), text.as_bytes()).map_err(|e| e.to_string())
 }
 
 fn opened(s: &NetServer) -> NetServer {
@@ -337,7 +338,17 @@ pub fn save(server: &NetServer) -> Result<(), String> {
         }
         let old = s.list.iter().position(|x| x.id == server.id);
         match old {
-            Some(i) => s.list[i] = disk,
+            Some(i) => {
+                // A saved secret that can't be read now showed as empty: it isn't replaced by that.
+                let (was, mut disk) = (&s.list[i], disk);
+                if disk.password.is_empty() && decrypt_secret(&was.password).is_none() {
+                    disk.password = was.password.clone();
+                }
+                if disk.private_key.is_empty() && decrypt_secret(&was.private_key).is_none() {
+                    disk.private_key = was.private_key.clone();
+                }
+                s.list[i] = disk;
+            }
             None => s.list.push(disk),
         }
         persist(&s)?;
@@ -381,31 +392,42 @@ pub fn remove(id: &str) {
     crate::events::send(crate::events::Event::Servers);
 }
 
-/// Re-encrypts every secret for the lock's current state (after the app lock was turned on or off).
-/// [old_lock_key]: the key the secrets were sealed with before, if any.
-pub fn rewrap(old_lock_key: Option<[u8; 32]>) {
+/// Re-encrypts every secret from the lock's key [from] to [to] (None: without the lock). What can't
+/// be opened stays as it is. False: it couldn't be saved.
+pub fn rewrap(from: Option<[u8; 32]>, to: Option<[u8; 32]>) -> bool {
     let mut s = STORE.lock().unwrap();
     ensure(&mut s);
-    let unwrap = |enc: &str| -> String {
-        match enc.strip_prefix(LOCKED_PREFIX) {
-            Some(body) => old_lock_key.and_then(|k| keys::unb64(body).and_then(|d| keys::open(&k, &d))).and_then(|p| String::from_utf8(p).ok()).unwrap_or_default(),
-            None => enc.to_string(),
-        }
-    };
-    let wrap = |cred: String| -> String {
-        if cred.is_empty() {
-            return cred;
-        }
-        match (crate::data::lock::enabled(), crate::data::lock::key()) {
-            (true, Some(k)) => format!("{LOCKED_PREFIX}{}", keys::b64(&keys::seal(&k, cred.as_bytes()))),
-            _ => cred,
-        }
-    };
     for x in s.list.iter_mut() {
-        x.password = wrap(unwrap(&x.password));
-        x.private_key = wrap(unwrap(&x.private_key));
+        x.password = rewrapped(&x.password, from, to);
+        x.private_key = rewrapped(&x.private_key, from, to);
     }
-    let _ = persist(&s);
+    persist(&s).is_ok()
+}
+
+/// One secret for the lock's key [to]; as it was when [from] doesn't open it.
+pub fn rewrapped(enc: &str, from: Option<[u8; 32]>, to: Option<[u8; 32]>) -> String {
+    let cred = match enc.strip_prefix(LOCKED_PREFIX) {
+        Some(body) => match from.and_then(|k| keys::open(&k, &keys::unb64(body)?)).and_then(|p| String::from_utf8(p).ok()) {
+            Some(c) => c,
+            None => return enc.to_string(),
+        },
+        None => enc.to_string(),
+    };
+    match to {
+        Some(k) if !cred.is_empty() => format!("{LOCKED_PREFIX}{}", keys::b64(&keys::seal(&k, cred.as_bytes()))),
+        _ => cred,
+    }
+}
+
+/// A saved password or key of this server can't be read now (the keyring doesn't answer, or its key
+/// is gone).
+pub fn secret_unread(id: &str) -> bool {
+    let x = {
+        let mut s = STORE.lock().unwrap();
+        ensure(&mut s);
+        s.list.iter().find(|x| x.id == id).cloned()
+    };
+    x.is_some_and(|x| decrypt_secret(&x.password).is_none() || decrypt_secret(&x.private_key).is_none())
 }
 
 /// "Try again" on the unreadable card.

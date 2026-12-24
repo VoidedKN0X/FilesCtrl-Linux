@@ -202,6 +202,15 @@ fn close_page(nav: &adw::NavigationView, page: &adw::NavigationPage) {
     }
 }
 
+/// Why the PIN didn't open the lock.
+fn refused(r: PinResult) -> &'static str {
+    match r {
+        PinResult::NoKeyring => t("This phone's keyring didn't answer, so the PIN couldn't be checked. Try again."),
+        PinResult::KeyGone => t("What this phone kept to check your PIN with is gone, so no PIN can be checked. Your PIN isn't wrong. \"Forgot PIN?\" starts over."),
+        _ => t("Wrong PIN"),
+    }
+}
+
 /// The lock screen over the whole window, until the PIN or a fingerprint unlocks it.
 pub fn lock_screen(win: &Window) {
     let page_cell: Rc<RefCell<Option<adw::NavigationPage>>> = Rc::new(RefCell::new(None));
@@ -227,10 +236,10 @@ pub fn lock_screen(win: &Window) {
             rt::spawn_local(async move {
                 match rt::run(lock::unlock_with_pin(pin)).await {
                     PinResult::Ok => done(),
-                    _ => {
+                    r => {
                         p2.clear();
                         p2.set_enabled(true);
-                        p2.set_message(t("Wrong PIN"), true);
+                        p2.set_message(refused(r), true);
                         if lock::lockout_remaining() > 0 {
                             lockout_ticker(&p2);
                         }
@@ -349,7 +358,7 @@ fn flow_page(win: &Window, title: &str, intro: String, verify_current: bool, ver
                         } else {
                             p2.set_enabled(true);
                             p2.clear();
-                            p2.set_message(t("Couldn't save the PIN. Try again."), true);
+                            p2.set_message(if verify_only { t("This phone's keyring didn't answer, so the lock is still on. Try again.") } else { t("Couldn't save the PIN. Try again.") }, true);
                         }
                     });
                 }
@@ -370,7 +379,7 @@ fn flow_page(win: &Window, title: &str, intro: String, verify_current: bool, ver
                                 p2.set_message(&intro, false);
                             }
                         } else {
-                            p2.set_message(t("Wrong PIN"), true);
+                            p2.set_message(refused(r), true);
                             if lock::lockout_remaining() > 0 {
                                 lockout_ticker(&p2);
                             }
@@ -422,8 +431,8 @@ pub fn enable(win: &Window) {
         if ok {
             // Saved passwords and keys are now also encrypted with the lock's key.
             rt::thread(|| {
-                crate::data::servers::rewrap(None);
-                crate::data::vaultpw::rewrap(None);
+                crate::data::servers::rewrap(None, lock::key());
+                crate::data::vaultpw::rewrap(None, lock::key());
             })
             .await;
         }
@@ -437,13 +446,17 @@ pub fn change(win: &Window) {
 
 pub fn disable(win: &Window) {
     flow_page(win, t("Turn off app lock"), t("Enter your app PIN to turn the lock off.").into(), true, true, Rc::new(|_pin| Box::pin(async move {
-        let old = lock::key();
-        rt::run(lock::disable()).await;
+        // Saved passwords first: with the lock gone its key opens nothing any more.
+        let key = lock::key();
+        let saved = rt::thread(move || crate::data::servers::rewrap(key, None) & crate::data::vaultpw::rewrap(key, None)).await;
+        if saved && rt::run(lock::disable()).await {
+            return true;
+        }
         rt::thread(move || {
-            crate::data::servers::rewrap(old);
-            crate::data::vaultpw::rewrap(old);
+            crate::data::servers::rewrap(None, key);
+            crate::data::vaultpw::rewrap(None, key);
         })
         .await;
-        true
+        false
     })));
 }

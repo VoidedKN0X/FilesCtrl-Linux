@@ -93,7 +93,10 @@ pub fn finish() {
         return;
     }
     test_kill("erased");
-    crate::rt::rt().block_on(lock::reset());
+    if !crate::rt::rt().block_on(lock::reset()) {
+        FAILED.store(true, Ordering::SeqCst);
+        return;
+    }
     // (The settings say whether there is a lock, so they go with it.)
     let _ = std::fs::remove_file(paths::config_dir().join("settings.json"));
     test_kill("unlocked");
