@@ -4,6 +4,10 @@ What changed in each release of FilesCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FilesCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.17 (2026-12-24)
+
+After wrong PINs, the wait goes on while FilesCtrl is closed, and a wait that is over no longer starts again when you open FilesCtrl again.
+
 ## v1.0.16 (2026-12-24)
 
 When the phone's keyring doesn't answer at the start, FilesCtrl now says that it can't open your saved servers and bookmarks, and shows them by itself as soon as it does. A PIN that couldn't be checked is no longer called wrong and isn't counted, and the app lock doesn't turn off while the keyring isn't answering.
