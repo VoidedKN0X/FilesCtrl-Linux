@@ -6,7 +6,7 @@ This file follows the release list in the app's AppStream metadata (`data/com.vk
 
 ## v1.0.19 (2026-12-24)
 
-A text file with unsaved changes stays open while FilesCtrl is locked; its changes were lost. Security: while FilesCtrl is locked, windows that open are hidden too.
+A text file with unsaved changes now stays open while FilesCtrl is locked. Version 1.0.18 lost unsaved text in the editor when it locked. Security: while FilesCtrl is locked, windows that open are hidden too.
 
 ## v1.0.18 (2026-12-24)
 
