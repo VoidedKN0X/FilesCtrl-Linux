@@ -254,6 +254,10 @@ pub fn activate(app: &adw::Application, pending: Vec<ui::window::Pending>) {
             return;
         }
     };
+    // Locked before it's on the screen again, not once it is.
+    if data::lock::needs_unlock() {
+        w.show_lock();
+    }
     w.present();
     for p in pending {
         w.open(p);

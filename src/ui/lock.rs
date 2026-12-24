@@ -11,6 +11,7 @@ use gtk::glib;
 use crate::data::lock::{self, PinResult, PIN_MAX, PIN_MIN};
 use crate::i18n::{f, t};
 use crate::rt;
+use crate::ui::cover::own;
 use crate::ui::widgets::*;
 use crate::ui::window::Window;
 
@@ -213,15 +214,12 @@ fn refused(r: PinResult) -> &'static str {
 
 /// The lock screen over the whole window, until the PIN or a fingerprint unlocks it.
 pub fn lock_screen(win: &Window) {
-    let page_cell: Rc<RefCell<Option<adw::NavigationPage>>> = Rc::new(RefCell::new(None));
     let done = {
-        let (w, pc) = (win.clone(), page_cell.clone());
+        let w = win.clone();
         Rc::new(move || {
             crate::data::reset::cancel();
             lock::unlocked();
-            if let Some(p) = pc.borrow().as_ref() {
-                close_page(w.nav(), p);
-            }
+            crate::ui::cover::hide(w.widget());
             w.unlocked();
         })
     };
@@ -282,9 +280,7 @@ pub fn lock_screen(win: &Window) {
     if lock::lockout_remaining() > 0 {
         lockout_ticker(&p);
     }
-    let page = adw::NavigationPage::builder().title(t("Locked")).tag("lock").child(&scrolled(&p.root)).can_pop(false).build();
-    page_cell.replace(Some(page.clone()));
-    win.nav().push(&page);
+    crate::ui::cover::show(win.widget(), &scrolled(&p.root));
     p.root.grab_focus();
     if let Some(fp) = fingerprint {
         glib::idle_add_local_once(move || fp());
@@ -295,9 +291,9 @@ pub fn lock_screen(win: &Window) {
 /// yours is touched. Asked twice, then the phone's own password.
 fn forgot(win: &Window, p: &Rc<Pad>) {
     let (w, p) = (win.clone(), p.clone());
-    confirm(win.widget(), t("Forgot your PIN?"), t("The PIN can't be recovered. The app lock can only go together with everything it protects. On this phone, FilesCtrl erases:\n\n• your network locations, with their addresses and user names\n• the passwords and keys saved for them and for your vaults\n• your bookmarks and what FilesCtrl remembers of what you opened\n• the folder shortcuts it made in the app grid\n• FilesCtrl's other settings\n\nYour own files are never touched: not on this phone, not in your vaults and not on your servers. A copy or move that is still running stops. FilesCtrl then starts again, as if it was just installed. You'll confirm with your phone's password first."), t("Continue"), true, move || {
+    own(|| confirm(win.widget(), t("Forgot your PIN?"), t("The PIN can't be recovered. The app lock can only go together with everything it protects. On this phone, FilesCtrl erases:\n\n• your network locations, with their addresses and user names\n• the passwords and keys saved for them and for your vaults\n• your bookmarks and what FilesCtrl remembers of what you opened\n• the folder shortcuts it made in the app grid\n• FilesCtrl's other settings\n\nYour own files are never touched: not on this phone, not in your vaults and not on your servers. A copy or move that is still running stops. FilesCtrl then starts again, as if it was just installed. You'll confirm with your phone's password first."), t("Continue"), true, move || {
         let p = p.clone();
-        confirm(w.widget(), t("Erase it for good?"), t("This can't be undone. FilesCtrl starts again, as if it was just installed."), t("Erase everything"), true, move || {
+        own(|| confirm(w.widget(), t("Erase it for good?"), t("This can't be undone. FilesCtrl starts again, as if it was just installed."), t("Erase everything"), true, move || {
             let p = p.clone();
             p.set_enabled(false);
             rt::spawn_local(async move {
@@ -324,8 +320,8 @@ fn forgot(win: &Window, p: &Rc<Pad>) {
                 p.set_enabled(true);
                 p.set_message(t("Something went wrong"), true);
             });
-        });
-    });
+        }));
+    }));
 }
 
 fn flow_page(win: &Window, title: &str, intro: String, verify_current: bool, verify_only: bool, finish: Rc<dyn Fn(String) -> std::pin::Pin<Box<dyn std::future::Future<Output = bool>>>>) {

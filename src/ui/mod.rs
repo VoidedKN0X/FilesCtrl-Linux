@@ -13,6 +13,7 @@ pub mod frametest;
 pub mod flat;
 pub mod glow;
 pub mod home;
+pub mod cover;
 pub mod lock;
 pub mod picker;
 pub mod places;

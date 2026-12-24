@@ -134,7 +134,8 @@ impl Window {
         let nav = adw::NavigationView::new();
         let toasts = adw::ToastOverlay::new();
         toasts.set_child(Some(&nav));
-        let win = adw::ApplicationWindow::builder().application(app).title("FilesCtrl").default_width(400).default_height(800).width_request(360).height_request(294).content(&toasts).build();
+        let win = adw::ApplicationWindow::builder().application(app).title("FilesCtrl").default_width(400).default_height(800).width_request(360).height_request(294).build();
+        crate::ui::cover::install(&win, &toasts);
         // Closed screens and dialogs are freed (release.rs).
         crate::ui::release::watch(&win, &nav);
         win.connect_close_request(|_| {
@@ -254,7 +255,7 @@ impl Window {
     }
 
     pub fn show_lock(&self) {
-        if self.0.nav.visible_page().and_then(|p| p.tag()).as_deref() == Some("lock") {
+        if crate::ui::cover::shown(&self.0.win) {
             return;
         }
         lock::lock();
@@ -266,11 +267,15 @@ impl Window {
         events::emit(&Event::Vaults);
         let mut dialog = self.0.win.visible_dialog();
         while let Some(d) = dialog {
+            // (Hidden first: its closing would go on once the window is back, over the lock.)
+            d.set_visible(false);
             d.force_close();
             dialog = self.0.win.visible_dialog();
         }
-        // Pages that showed files (viewers, editors) go.
-        if let Some(h) = self.0.nav.find_page("home") {
+        // Pages that showed files (viewers, editors) go; not an editor with unsaved changes (it can't be
+        // popped by a swipe either): that stays under the lock, or what was typed would be lost.
+        let unsaved = self.0.nav.visible_page().is_some_and(|p| !p.can_pop());
+        if let Some(h) = self.0.nav.find_page("home").filter(|_| !unsaved) {
             self.0.nav.pop_to_page(&h);
         }
         crate::ui::lock::lock_screen(self);
