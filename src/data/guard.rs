@@ -145,9 +145,18 @@ pub fn ask_again() {
 /// Get: Ok(Some(bytes)), or Ok(None) when the keyring answered and has no such item. Put and
 /// Delete: Ok(None) when done. Err: the keyring didn't answer or refused.
 pub async fn keyring(app_id: &str, kind: &str, what: Secret) -> Result<Option<Vec<u8>>, ()> {
+    keyring_of(app_id, kind, None, what).await
+}
+
+/// [keyring] for an app that keeps several items of one kind: `of` says which one, as in
+/// ("account", "alice@example.org").
+pub async fn keyring_of(app_id: &str, kind: &str, of: Option<(&'static str, &str)>, what: Secret) -> Result<Option<Vec<u8>>, ()> {
     use std::sync::atomic::Ordering::SeqCst;
     let _one = ONE.lock().await;
-    let a = attrs(app_id, kind);
+    let mut a = attrs(app_id, kind);
+    if let Some((name, value)) = of {
+        a.insert(name, value.to_string());
+    }
     let open = async {
         let kr = oo7::Keyring::new().await.map_err(|_| ())?;
         let locked = kr.is_locked().await.map_err(|_| ())?;
