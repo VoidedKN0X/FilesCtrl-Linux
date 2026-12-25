@@ -1130,6 +1130,12 @@ pub fn plan_sync(src: &Location, dst: &Location, mirror: bool, on_folder: &mut d
     Ok(SyncPlan::of(&from, &to, mirror))
 }
 
+/// The same for every way of writing [rel] that a server may take for one name: letter case, and "é" as one
+/// character or as an e with an accent (a Mac's share).
+fn one_name(rel: &str) -> String {
+    gtk::glib::normalize(rel, gtk::glib::NormalizeMode::AllCompose).to_lowercase()
+}
+
 /// Makes [dst] match [src] one way. Only deletes the user confirmed in [confirmed] ever run; a
 /// changed file is written next to the old one first and only then put in its place.
 pub fn sync(src: Location, dst: Location, mirror: bool, confirmed: SyncPlan) -> Arc<Task> {
@@ -1169,10 +1175,10 @@ pub fn sync(src: Location, dst: Location, mirror: bool, confirmed: SyncPlan) -> 
             Ok(())
         };
         // First only what is in the way: a file where a folder comes or the other way round, and a name that
-        // differs only in letter case from a new one (to many servers that's the same file). The rest goes when
-        // everything new is safely there.
-        let new: HashSet<String> = p.create.iter().chain(&p.copy).map(|r| r.to_lowercase()).collect();
-        let (first, last): (Vec<_>, Vec<_>) = deletes.iter().partition(|d| p.conflicts.contains(d) || new.contains(&d.to_lowercase()));
+        // differs from a new one only in letter case or in how its accents are written (to many servers that's the
+        // same file). The rest goes when everything new is safely there.
+        let new: HashSet<String> = p.create.iter().chain(&p.copy).map(|r| one_name(r)).collect();
+        let (first, last): (Vec<_>, Vec<_>) = deletes.iter().partition(|d| p.conflicts.contains(d) || new.contains(&one_name(d)));
         for rel in first {
             remove(rel)?;
         }

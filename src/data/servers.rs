@@ -388,12 +388,21 @@ pub fn patch(id: &str, f: impl FnOnce(&mut NetServer)) -> Result<(), String> {
     Ok(())
 }
 
+/// Deletes what was set aside of the list, by intact.rs and by [set_aside].
+fn forget_copies() -> bool {
+    super::kept_copies::delete(&path()) && super::kept_copies::starting(&paths::files_dir(), "servers.unreadable-")
+}
+
 /// Err: it couldn't be deleted from the disk, so it is still there (it would be back at the next start).
 pub fn remove(id: &str) -> Result<(), String> {
     {
         let mut s = STORE.lock().unwrap();
         ensure(&mut s);
         let before = s.list.clone();
+        // The last one goes: what was kept of a list that couldn't be read may hold sign-ins too.
+        if !s.unreadable && s.list.len() == 1 && s.list[0].id == id && !forget_copies() {
+            return Err(String::new());
+        }
         s.list.retain(|x| x.id != id);
         // Servers that went through it connect directly again.
         for x in s.list.iter_mut() {

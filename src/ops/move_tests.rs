@@ -35,6 +35,8 @@ enum Bad {
     NoSizes,
     /// Capitals and small letters are the same to it (Windows, many NAS shares).
     AnyCase,
+    /// "é" is the same to it as one character or as an e with an accent (a Mac's share).
+    AnyForm,
 }
 
 /// A server whose files are a folder of this PC.
@@ -65,8 +67,10 @@ impl Srv {
         let mut p = self.dir.to_string_lossy().to_string();
         for part in path.split('/').filter(|x| !x.is_empty()) {
             let mut name = part.to_string();
-            if self.bad.lock().unwrap().0 == Bad::AnyCase {
-                if let Some(x) = std::fs::read_dir(&p).ok().and_then(|d| d.flatten().map(|e| e.file_name().to_string_lossy().to_string()).find(|n| n.to_lowercase() == part.to_lowercase())) {
+            let bad = self.bad.lock().unwrap().0;
+            if matches!(bad, Bad::AnyCase | Bad::AnyForm) {
+                let one = |n: &str| if bad == Bad::AnyCase { n.to_lowercase() } else { gtk::glib::normalize(n, gtk::glib::NormalizeMode::DefaultCompose).to_string() };
+                if let Some(x) = std::fs::read_dir(&p).ok().and_then(|d| d.flatten().map(|e| e.file_name().to_string_lossy().to_string()).find(|n| one(n) == one(part))) {
                     name = x;
                 }
             }
@@ -504,6 +508,23 @@ fn a_mirror_to_a_server_that_ignores_letter_case() {
     assert_eq!(v.state, State::Done, "{v:?}");
     let at = |p: &str| std::fs::read(b.srv.p(p)).ok();
     assert_eq!((at("/a.txt"), at("/dir/b.txt"), at("/z.txt")), (Some(b"new".to_vec()), Some(b"new b".to_vec()), None));
+}
+
+#[test]
+fn a_mirror_to_a_server_that_writes_accents_another_way() {
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let b = Box1::new("mirrorform");
+    b.write("here/caf\u{e9}.txt", b"new");
+    b.write("here/\u{e9}t\u{e9}/b.txt", b"new b");
+    b.write("there/cafe\u{301}.txt", b"old");
+    b.write("there/e\u{301}te\u{301}/b.txt", b"old b");
+    b.write("there/z.txt", b"goes");
+    b.srv.set(Bad::AnyForm, "");
+    let plan = plan_sync(&b.phone(), &b.server(), true, &mut || {}, &|| false).unwrap();
+    let v = wait(sync(b.phone(), b.server(), true, plan));
+    assert_eq!(v.state, State::Done, "{v:?}");
+    let at = |p: &str| std::fs::read(b.srv.p(p)).ok();
+    assert_eq!((at("/caf\u{e9}.txt"), at("/\u{e9}t\u{e9}/b.txt"), at("/z.txt")), (Some(b"new".to_vec()), Some(b"new b".to_vec()), None));
 }
 
 #[test]

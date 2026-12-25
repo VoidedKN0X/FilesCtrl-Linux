@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 
-use crate::data::{paths, servers};
+use crate::data::{kept_copies, paths, servers};
 
 static CACHE: Mutex<Option<BTreeMap<String, String>>> = Mutex::new(None);
 
@@ -26,6 +26,10 @@ fn change(f: impl FnOnce(&mut BTreeMap<String, String>)) -> Result<(), String> {
     f(&mut new);
     if new == *m {
         return Ok(());
+    }
+    // The last one goes: what was kept of a damaged list may hold it too.
+    if new.is_empty() && !kept_copies::delete(&path()) {
+        return Err("a copy is still there".into());
     }
     let j = serde_json::to_vec(&new).map_err(|e| e.to_string())?;
     crate::intact::write(&path(), &j).map_err(|e| e.to_string())?;
@@ -64,7 +68,7 @@ pub fn forget(vault_id: &str) -> Result<(), String> {
 /// True when none is left on disk.
 pub fn forget_all() -> bool {
     *CACHE.lock().unwrap() = None;
-    std::fs::remove_file(path()).is_ok() || !path().exists()
+    kept_copies::delete(&path()) && kept_copies::remove(&path())
 }
 
 /// Re-encrypts every secret from the lock's key [from] to [to] (None: without the lock). What can't
