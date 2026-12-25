@@ -96,6 +96,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.22" date="2026-12-25">
+      <description>
+        <p>The audio player never waits for the phone's sound service any more; when that doesn't answer, FilesCtrl says so after five seconds, or twenty for a file that isn't on this phone. Servers, bookmarks and open tabs saved while this phone's keyring doesn't answer are ordinary text until the keyring answers; they are now encrypted as soon as it does, instead of at their next change. No settings file is made while your servers or bookmarks can't be opened: it would have been one without them (going by the code). The keys of the PIN page stay in place while its text changes; at large text, taps could miss. New: short vibrations on tabs, switches and PIN keys, and a firmer one for a wrong PIN, in the same places as on Android. They follow the phone's own feedback setting. Seen on a Fairphone 6 with a stand-in for the sound service. Not tried: a file on a real server, fingerprint.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/FilesCtrl-Linux/releases/tag/v1.0.22</url>
+    </release>
     <release version="1.0.21" date="2026-12-25">
       <description>
         <p>A mirror sync that failed halfway had already deleted what was only in the destination (seen in 1.0.20). FilesCtrl now copies first and deletes last; only what stands in the way of a new file or folder still goes first. It also refuses a sync between a folder and itself when the same server was saved twice, and knows names that differ only in letter case or in how accents are written. Security: a damaged or missing file of the app lock no longer opens the app: the lock has a second copy of its file and asks the phone's keyring. While the app is locked, open menus and windows are hidden too. Damaged settings, servers and bookmarks are kept as a copy and told once; the copies go when you remove the last server or saved vault password. Turning the lock on or off on a full phone no longer loses saved vault passwords. The sync was tried on a phone between two folders; the server cases, the full phone and the saved passwords only in automatic tests.</p>
