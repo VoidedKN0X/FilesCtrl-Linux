@@ -167,6 +167,7 @@ fn main() -> glib::ExitCode {
         std::thread::spawn(data::defaults::repair_entries);
     });
     app.connect_shutdown(|app| {
+        data::later::last_try(data::sealed::seal_now);
         fs::registry::close_all();
         ui::actions::clear_cache();
         // Test runs leave no notification behind.

@@ -71,6 +71,16 @@ fn persist(s: &Store) -> Result<(), String> {
     intact::write(&path(), text.as_bytes()).map_err(|e| e.to_string())
 }
 
+/// The file is sealed when it's still ordinary text (the data key is there). False: that couldn't be written.
+pub fn seal_ordinary() -> bool {
+    let mut s = STORE.lock().unwrap();
+    if !std::fs::read_to_string(path()).is_ok_and(|t| sealed::ordinary(&t)) {
+        return true;
+    }
+    ensure(&mut s);
+    s.unreadable || persist(&s).is_ok()
+}
+
 fn changed() {
     crate::events::send(crate::events::Event::Bookmarks);
     crate::data::shortcuts::bookmarks_changed();

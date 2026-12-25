@@ -13,11 +13,15 @@ use gst::prelude::*;
 use gtk::glib;
 
 use super::TempCopy;
+use super::hand::Hand;
 use crate::fs::{FileEntry, FsError, R, registry};
 use crate::i18n::{f, t};
 use crate::rt;
 use crate::ui::widgets::*;
 use crate::ui::window::Window;
+
+/// How long the sound service may be silent before playing is given up.
+const PATIENCE_MS: i64 = 5000;
 
 /// "1:05" or "1:02:03".
 pub fn time(ms: i64) -> String {
@@ -78,9 +82,13 @@ fn player(win: &Window, page: &adw::NavigationPage, tv: &adw::ToolbarView, e: &F
         fail("playbin");
         return;
     };
-    pb.set_property("uri", &uri);
     // Audio only: no window for a video track or cover art.
     pb.set_property_from_str("flags", "audio+soft-volume");
+    // The window never waits for the sound service: the player is only told things on a thread of its own.
+    let Some(hand) = Hand::new(&pb).map(Rc::new) else {
+        fail("playbin");
+        return;
+    };
     let copy = Rc::new(RefCell::new(copy));
 
     let col = vbox(12);
@@ -116,21 +124,23 @@ fn player(win: &Window, page: &adw::NavigationPage, tv: &adw::ToolbarView, e: &F
     let duration = Rc::new(Cell::new(0i64));
     let dragging = Rc::new(Cell::new(false));
     let position = {
-        let pb = pb.clone();
-        move || pb.query_position::<gst::ClockTime>().map(|c| c.mseconds() as i64).unwrap_or(0)
+        let (hand, playing, duration) = (hand.clone(), playing.clone(), duration.clone());
+        move || {
+            let p = hand.place.position(playing.get()).unwrap_or(0);
+            if duration.get() > 0 { p.min(duration.get()) } else { p }
+        }
     };
     let seek = {
-        let pb = pb.clone();
-        move |ms: i64| {
-            let _ = pb.seek_simple(gst::SeekFlags::FLUSH | gst::SeekFlags::KEY_UNIT, gst::ClockTime::from_mseconds(ms.max(0) as u64));
-        }
+        let hand = hand.clone();
+        move |ms: i64| hand.seek(ms)
     };
     let play_btn = gtk::Button::builder().icon_name("media-playback-start-symbolic").tooltip_text(t("Play")).css_classes(["square-button", "accent-button"]).build();
     let set_playing = {
-        let (pb, playing, btn) = (pb.clone(), playing.clone(), play_btn.clone());
+        let (hand, playing, btn) = (hand.clone(), playing.clone(), play_btn.downgrade());
         Rc::new(move |on: bool| {
             playing.set(on);
-            let _ = pb.set_state(if on { gst::State::Playing } else { gst::State::Paused });
+            hand.set_state(if on { gst::State::Playing } else { gst::State::Paused });
+            let Some(btn) = btn.upgrade() else { return };
             btn.set_icon_name(if on { "media-playback-pause-symbolic" } else { "media-playback-start-symbolic" });
             btn.set_tooltip_text(Some(if on { t("Pause") } else { t("Play") }));
         })
@@ -193,9 +203,12 @@ fn player(win: &Window, page: &adw::NavigationPage, tv: &adw::ToolbarView, e: &F
     // Tags, errors and the end.
     let bus = pb.bus().expect("bus");
     let watch = {
-        let (title, artist, fail, sp, name) = (title.clone(), artist.clone(), fail.clone(), set_playing.clone(), e.name.clone());
+        let (title, artist, fail, sp, name, hand) = (title.clone(), artist.clone(), fail.clone(), set_playing.clone(), e.name.clone(), hand.clone());
         bus.add_watch_local(move |_, msg| {
             use gst::MessageView;
+            if hand.between() {
+                return glib::ControlFlow::Continue;
+            }
             match msg.view() {
                 MessageView::Tag(tg) => {
                     let tags = tg.tags();
@@ -225,16 +238,24 @@ fn player(win: &Window, page: &adw::NavigationPage, tv: &adw::ToolbarView, e: &F
 
     // Position: four times a second while the page lives.
     {
-        let (scale, pos_l, dur_l, duration, dragging, pb, position) = (scale.clone(), pos_l.clone(), dur_l.clone(), duration.clone(), dragging.clone(), pb.clone(), position.clone());
+        let (scale, pos_l, dur_l, duration, dragging, hand, position) = (scale.clone(), pos_l.clone(), dur_l.clone(), duration.clone(), dragging.clone(), hand.clone(), position.clone());
+        let (tv, name, playing) = (tv.clone(), e.name.clone(), playing.clone());
         let wk = page.downgrade();
         glib::timeout_add_local(std::time::Duration::from_millis(250), move || {
             if wk.upgrade().is_none() {
                 return glib::ControlFlow::Break;
             }
+            if hand.stuck_ms() > PATIENCE_MS {
+                // (It stops as soon as the sound service lets go.)
+                playing.set(false);
+                hand.set_state(gst::State::Null);
+                tv.set_content(Some(&super::error_view(&name, t("This phone's sound service doesn't answer, so this can't be played now."))));
+                return glib::ControlFlow::Break;
+            }
             if duration.get() <= 0 {
-                if let Some(d) = pb.query_duration::<gst::ClockTime>() {
-                    duration.set(d.mseconds() as i64);
-                    dur_l.set_label(&time(d.mseconds() as i64));
+                if let Some(d) = hand.place.duration() {
+                    duration.set(d);
+                    dur_l.set_label(&time(d));
                 }
             }
             if !dragging.get() {
@@ -248,6 +269,7 @@ fn player(win: &Window, page: &adw::NavigationPage, tv: &adw::ToolbarView, e: &F
         });
     }
     // Starts playing; pauses when FilesCtrl is left; stops when the page closes.
+    hand.load(uri, gst::State::Paused);
     set_playing(true);
     {
         let sp = set_playing.clone();
@@ -260,9 +282,9 @@ fn player(win: &Window, page: &adw::NavigationPage, tv: &adw::ToolbarView, e: &F
         });
         let w = win.widget().clone();
         let id = RefCell::new(Some(id));
-        let (pb, copy, watch) = (pb.clone(), copy.clone(), watch.clone());
+        let (hand, copy, watch) = (hand.clone(), copy.clone(), watch.clone());
         page.connect_hidden(move |_| {
-            let _ = pb.set_state(gst::State::Null);
+            hand.set_state(gst::State::Null);
             watch.borrow_mut().take();
             copy.borrow_mut().take();
             if let Some(id) = id.borrow_mut().take() {

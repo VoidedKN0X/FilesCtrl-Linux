@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, mpsc};
 use std::time::Duration;
 
-use crate::data::{bookmarks, guard, keys, servers};
+use crate::data::{bookmarks, guard, keys, servers, settings};
 
 pub const PREFIX: &str = "FILESCTRL-REST1:";
 
@@ -42,6 +42,7 @@ pub fn start() {
             servers::retry();
             bookmarks::retry();
         }
+        seal_now();
     });
     let _ = rx.recv_timeout(Duration::from_secs(2));
 }
@@ -60,7 +61,26 @@ pub fn try_now() {
 /// keyring (as before). None: [old] is sealed and there's no key now, so it has to stay.
 pub fn seal(plain: &str, old: &str) -> Option<String> {
     let key = if silent() { None } else { keys::get(keys::DATA, true).ok().flatten() };
-    seal_with(key, plain, old)
+    let text = seal_with(key, plain, old);
+    if text.as_deref().is_some_and(ordinary) {
+        super::later::later(seal_now);
+    }
+    text
+}
+
+/// Something is written in the open.
+pub fn ordinary(s: &str) -> bool {
+    let s = s.trim();
+    !s.is_empty() && !s.starts_with(PREFIX)
+}
+
+/// What was saved as ordinary text is sealed. False: the keyring doesn't answer (yet).
+pub fn seal_now() -> bool {
+    // (Asked before the lists are held: nobody waits for the keyring because of this.)
+    if silent() || !matches!(keys::get(keys::DATA, true), Ok(Some(_))) {
+        return false;
+    }
+    servers::seal_ordinary() & bookmarks::seal_ordinary() & settings::seal_ordinary()
 }
 
 fn seal_with(key: Option<[u8; 32]>, plain: &str, old: &str) -> Option<String> {
@@ -94,5 +114,6 @@ mod tests {
         assert_eq!(seal_with(None, "", &old), None);
         assert_eq!(seal_with(None, "other", "plain before").as_deref(), Some("other"));
         assert_eq!(seal_with(Some([3; 32]), "", &old).as_deref(), Some(""));
+        assert!(ordinary("tabs") && !ordinary(&old) && !ordinary(" \n"));
     }
 }

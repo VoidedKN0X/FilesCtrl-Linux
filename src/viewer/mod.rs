@@ -7,9 +7,11 @@ pub mod audio;
 pub mod decode;
 pub mod editor;
 pub mod exif;
+pub mod hand;
 pub mod hex;
 pub mod image;
 pub mod pdf;
+pub mod place;
 pub mod thumbs;
 pub mod zoom;
 

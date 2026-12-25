@@ -167,6 +167,22 @@ pub fn set_tabs(v: &str) {
         update(|s| s.tabs = sealed);
     }
 }
+/// What is still ordinary text in here is sealed (the data key is there).
+pub fn seal_ordinary() -> bool {
+    use crate::data::sealed::{ordinary, seal};
+    let s = load();
+    if ordinary(&s.tabs) || ordinary(&s.last_save_to) {
+        // (In one step: tabs that are saved meanwhile are never replaced by older ones.)
+        update(|s| {
+            for x in [&mut s.tabs, &mut s.last_save_to] {
+                if ordinary(x) && let Some(sealed) = seal(x, x) {
+                    *x = sealed;
+                }
+            }
+        });
+    }
+    true
+}
 pub fn last_save_to() -> String {
     crate::data::sealed::open(&load().last_save_to).unwrap_or_default()
 }
