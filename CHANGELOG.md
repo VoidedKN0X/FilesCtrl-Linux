@@ -4,6 +4,10 @@ What changed in each release of FilesCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FilesCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.21 (2026-12-25)
+
+A mirror sync that failed halfway had already deleted what was only in the destination (seen in 1.0.20). FilesCtrl now copies first and deletes last; only what stands in the way of a new file or folder still goes first. It also refuses a sync between a folder and itself when the same server was saved twice, and knows names that differ only in letter case or in how accents are written. Security: a damaged or missing file of the app lock no longer opens the app: the lock has a second copy of its file and asks the phone's keyring. While the app is locked, open menus and windows are hidden too. Damaged settings, servers and bookmarks are kept as a copy and told once; the copies go when you remove the last server or saved vault password. Turning the lock on or off on a full phone no longer loses saved vault passwords. The sync was tried on a phone between two folders; the server cases, the full phone and the saved passwords only in automatic tests.
+
 ## v1.0.20 (2026-12-25)
 
 Fixed: moving files to or from a server could lose a file. If the server stored only part of it but reported success, FilesCtrl said "Done" and deleted the original. It now compares the size of what was stored, and keeps the original and says so if anything doesn't match.
