@@ -135,9 +135,15 @@ fn player(win: &Window, page: &adw::NavigationPage, tv: &adw::ToolbarView, e: &F
             if duration.get() > 0 { p.min(duration.get()) } else { p }
         }
     };
+    // The newest move of the bar; one that still waits is overruled by any other seek.
+    let newest = Rc::new(Cell::new(0u32));
     let seek = {
-        let hand = hand.clone();
-        move |ms: i64| hand.seek(ms)
+        let (hand, newest, dragging) = (hand.clone(), newest.clone(), dragging.clone());
+        move |ms: i64| {
+            newest.set(newest.get().wrapping_add(1));
+            dragging.set(false);
+            hand.seek(ms)
+        }
     };
     let play_btn = gtk::Button::builder().icon_name("media-playback-start-symbolic").tooltip_text(t("Play")).css_classes(["square-button", "accent-button"]).build();
     let set_playing = {
@@ -177,29 +183,23 @@ fn player(win: &Window, page: &adw::NavigationPage, tv: &adw::ToolbarView, e: &F
         }));
     }
 
-    // The bar: dragging shows the time, letting go seeks.
+    // The bar: dragging shows the time, and it goes there once the bar rests for a moment. (The bar takes the touch
+    // for itself: a gesture of ours on it never hears that it was let go.)
     {
-        let (d0, du0, pos_l) = (dragging.clone(), duration.clone(), pos_l.clone());
-        let drag = gtk::GestureClick::new();
-        let d2 = dragging.clone();
-        drag.connect_pressed(move |_, _, _, _| d2.set(true));
-        let (d3, s3, du3, sc3) = (dragging.clone(), seek.clone(), duration.clone(), scale.clone());
-        drag.connect_released(move |_, _, _, _| {
-            d3.set(false);
-            if du3.get() > 0 {
-                s3((sc3.value() * du3.get() as f64) as i64);
-            }
-        });
-        scale.add_controller(drag);
-        scale.connect_value_changed(move |s| {
-            if d0.get() && du0.get() > 0 {
-                pos_l.set_label(&time((s.value() * du0.get() as f64) as i64));
-            }
-        });
-        let (d4, s4, du4) = (dragging.clone(), seek.clone(), duration.clone());
+        let (dragging, duration, pos_l, seek) = (dragging.clone(), duration.clone(), pos_l.clone(), seek.clone());
         scale.connect_change_value(move |_, _, v| {
-            if !d4.get() && du4.get() > 0 {
-                s4((v * du4.get() as f64) as i64);
+            if duration.get() > 0 {
+                let ms = (v.clamp(0.0, 1.0) * duration.get() as f64) as i64;
+                dragging.set(true);
+                pos_l.set_label(&time(ms));
+                let n = newest.get().wrapping_add(1);
+                newest.set(n);
+                let (seek, newest) = (seek.clone(), newest.clone());
+                glib::timeout_add_local_once(std::time::Duration::from_millis(250), move || {
+                    if newest.get() == n {
+                        seek(ms);
+                    }
+                });
             }
             glib::Propagation::Proceed
         });
