@@ -707,5 +707,7 @@
 "Erase everything": "Alles löschen",
 "Couldn't delete everything, so the app lock stays on. Try again.": "Es konnte nicht alles gelöscht werden, daher bleibt die App-Sperre an. Versuche es noch einmal.",
 "At least {n} digits, different from your phone's PIN. If you forget it, the only way on is to erase everything in FilesCtrl.": "Mindestens {n} Ziffern, nicht dieselbe wie die PIN deines Smartphones. Vergisst du sie, geht es nur weiter, wenn du alles in FilesCtrl löschst.",
-"Couldn't confirm it's you": "Es ließ sich nicht bestätigen, dass du es bist"
+"Couldn't confirm it's you": "Es ließ sich nicht bestätigen, dass du es bist",
+"This file in the vault is damaged or incomplete. It was left as it is.": "Diese Datei im Tresor ist beschädigt oder unvollständig. Sie wurde nicht verändert.",
+"The old {name} is kept as {temporary}: it couldn't be put back or removed": "{name} (alt) heißt jetzt {temporary}: Zurücklegen oder Löschen ging nicht"
 }

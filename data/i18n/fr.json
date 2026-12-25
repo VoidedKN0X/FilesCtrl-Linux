@@ -707,5 +707,7 @@
 "Erase everything": "Tout effacer",
 "Couldn't delete everything, so the app lock stays on. Try again.": "Tout n'a pas pu être supprimé, le verrouillage reste donc actif. Réessayez.",
 "At least {n} digits, different from your phone's PIN. If you forget it, the only way on is to erase everything in FilesCtrl.": "Au moins {n} chiffres, différent du code PIN de votre téléphone. Si vous l'oubliez, la seule solution est de tout effacer dans FilesCtrl.",
-"Couldn't confirm it's you": "Impossible de confirmer qu'il s'agit de vous"
+"Couldn't confirm it's you": "Impossible de confirmer qu'il s'agit de vous",
+"This file in the vault is damaged or incomplete. It was left as it is.": "Ce fichier du coffre est endommagé ou incomplet. Il n'a pas été modifié.",
+"The old {name} is kept as {temporary}: it couldn't be put back or removed": "L'ancien {name} s'appelle maintenant {temporary} : impossible de le remettre ou de le supprimer"
 }

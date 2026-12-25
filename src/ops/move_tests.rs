@@ -19,6 +19,10 @@ enum Bad {
     Cuts,
     /// And the half file can't be removed.
     CutsAndStays,
+    /// Deletes, but the answer gets lost.
+    DeleteLost,
+    /// Can't delete.
+    DeleteFails,
     /// Closing the file fails.
     CloseFails,
     /// Reading ends halfway as if that were the end of the file.
@@ -34,13 +38,15 @@ struct Srv {
     id: String,
     dir: PathBuf,
     bad: Mutex<(Bad, &'static str)>,
+    /// How the next renames go (false: refused); after that they work.
+    renames: Mutex<Vec<bool>>,
     /// Runs once when a file is opened for writing.
     on_write: Mutex<Option<Box<dyn FnOnce() + Send>>>,
 }
 
 impl Srv {
     fn new(name: &str, dir: PathBuf) -> Arc<Srv> {
-        let s = Arc::new(Srv { id: format!("net:{name}"), dir, bad: Mutex::new((Bad::No, "")), on_write: Mutex::new(None) });
+        let s = Arc::new(Srv { id: format!("net:{name}"), dir, bad: Mutex::new((Bad::No, "")), renames: Mutex::new(vec![]), on_write: Mutex::new(None) });
         registry::put(name, s.clone());
         s
     }
@@ -145,12 +151,21 @@ impl Vfs for Srv {
         LocalVfs.mkdir(&self.p(path))
     }
     fn delete(&self, path: &str, is_dir: bool) -> R<()> {
-        if self.is(Bad::CutsAndStays, path) {
+        if self.is(Bad::DeleteLost, path) {
+            LocalVfs.delete(&self.p(path), is_dir)?;
+            return Err(FsError::new("connection reset"));
+        }
+        if self.is(Bad::CutsAndStays, path) || self.is(Bad::DeleteFails, path) {
             return Err(FsError::new("connection reset"));
         }
         LocalVfs.delete(&self.p(path), is_dir)
     }
     fn rename(&self, from: &str, to: &str) -> R<()> {
+        let mut g = self.renames.lock().unwrap();
+        if !g.is_empty() && !g.remove(0) {
+            return Err(FsError::new("refused"));
+        }
+        drop(g);
         LocalVfs.rename(&self.p(from), &self.p(to))?;
         if self.is(Bad::RenameLost, from) { Err(FsError::new("connection reset")) } else { Ok(()) }
     }
@@ -508,4 +523,100 @@ fn another_letter_case_never_replaces_a_file() {
     std::fs::remove_file(&up).unwrap();
     LocalVfs.rename(&a, &up).unwrap();
     assert_eq!(std::fs::read(&up).unwrap(), b"small");
+}
+
+#[test]
+fn a_replacement_whose_delete_had_no_answer() {
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    // The file it replaces is the source itself, reached a way nobody can see.
+    let b = Box1::new("lostdel");
+    let other = Srv::new("lostdel2", b.d.join("there"));
+    b.write("there/a.txt", b"only copy");
+    b.srv.set(Bad::DeleteLost, "a.txt");
+    let v = mv(vec![other.stat("/a.txt").unwrap()], b.server(), Conflict::Replace);
+    assert_eq!(std::fs::read(b.there("a.txt")).ok().as_deref(), Some(&b"only copy"[..]), "{v:?}");
+    // An ordinary one: the old file is gone, the new one takes its place.
+    let b = Box1::new("lostdel3");
+    b.write("here/a.txt", b"new");
+    b.write("there/a.txt", b"old");
+    b.srv.set(Bad::DeleteLost, "a.txt");
+    let v = mv(vec![b.e("a.txt")], b.server(), Conflict::Replace);
+    assert_eq!(v.state, State::Done, "{v:?}");
+    assert_eq!((std::fs::read(b.there("a.txt")).unwrap(), b.here("a.txt").exists()), (b"new".to_vec(), false));
+    // The old one can't go: everything stays as it was, and nothing is left over.
+    let b = Box1::new("lostdel4");
+    b.write("here/a.txt", b"new");
+    b.write("there/a.txt", b"old");
+    b.srv.set(Bad::DeleteFails, "/a.txt");
+    let v = mv(vec![b.e("a.txt")], b.server(), Conflict::Replace);
+    assert_eq!(v.state, State::Failed);
+    assert_eq!((std::fs::read(b.there("a.txt")).unwrap(), std::fs::read(b.here("a.txt")).unwrap()), (b"old".to_vec(), b"new".to_vec()));
+    assert_eq!(std::fs::read_dir(b.d.join("there")).unwrap().count(), 1);
+}
+
+#[test]
+fn an_old_file_that_stepped_aside_is_put_back_or_named() {
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    for back in [true, false] {
+        let b = Box1::new("aside");
+        b.write("there/d/a.txt", b"new");
+        b.write("there/a.txt", b"old");
+        // Aside works, the move doesn't, putting back does or doesn't.
+        *b.srv.renames.lock().unwrap() = vec![true, false, back];
+        b.srv.set(Bad::CloseFails, "");
+        let v = mv(vec![b.srv.stat("/d/a.txt").unwrap()], b.server(), Conflict::Replace);
+        assert_eq!(v.state, State::Failed, "{v:?}");
+        assert_eq!(std::fs::read(b.there("d/a.txt")).unwrap(), b"new");
+        let aside = std::fs::read_dir(b.d.join("there")).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().to_string()).find(|n| n.starts_with(".filesctrl-part"));
+        if back {
+            assert_eq!((std::fs::read(b.there("a.txt")).unwrap(), aside), (b"old".to_vec(), None));
+        } else {
+            let aside = aside.expect("the old file");
+            assert_eq!(std::fs::read(b.there(&aside)).unwrap(), b"old");
+            assert!(v.error.as_deref().unwrap_or("").contains(&aside), "not named: {v:?}");
+        }
+    }
+}
+
+#[test]
+fn delete_again_needs_an_answer() {
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let b = Box1::new("delagain");
+    b.write("there/a.txt", b"x");
+    b.srv.set(Bad::DeleteFails, "a.txt");
+    let v = wait(delete(vec![b.srv.stat("/a.txt").unwrap()], false));
+    assert_eq!(v.state, State::Failed);
+    b.srv.set(Bad::NoAnswer, "a.txt");
+    let v = again(&v);
+    assert_eq!(v.state, State::Failed, "said done, but it's still there: {v:?}");
+    b.srv.set(Bad::No, "");
+    let v = again(&v);
+    assert_eq!((v.state, b.there("a.txt").exists()), (State::Done, false));
+}
+
+#[test]
+fn a_damaged_vault_file_is_not_an_empty_one() {
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let b = Box1::new("damaged");
+    let data: Vec<u8> = (0..100_000u32).map(|i| (i % 251) as u8).collect();
+    crate::fs::crypto::create_vault(&*b.srv, "/v", "pass word", 1024).unwrap();
+    let vault = registry::vault(&crate::fs::crypto::id_for(&Location::new(b.srv.id.clone(), "/v"))).unwrap();
+    vault.unlock("pass word").unwrap();
+    b.write("here/in.bin", &data);
+    assert_eq!(mv(vec![b.e("in.bin")], Location::new(vault.id(), "/"), Conflict::KeepBoth).state, State::Done);
+    fn big(d: &std::path::Path) -> Option<PathBuf> {
+        std::fs::read_dir(d).unwrap().flatten().find_map(|e| if e.path().is_dir() { big(&e.path()) } else { (e.metadata().unwrap().len() > 100_000).then(|| e.path()) })
+    }
+    let f = big(&b.d.join("there")).unwrap();
+    let whole = std::fs::read(&f).unwrap();
+    // Cut off just after the header, and just after the first part.
+    for n in [68 + 10, 68 + 32768 + 28 + 10] {
+        std::fs::write(&f, &whole[..n]).unwrap();
+        for moving in [false, true] {
+            let v = wait(paste(vec![vault.stat("/in.bin").unwrap()], b.phone(), moving, Conflict::KeepBoth));
+            assert_eq!(std::fs::read(&f).ok().map(|x| x.len()), Some(n), "the encrypted original is gone: {v:?}");
+            assert_eq!(v.state, State::Failed, "{n} {v:?}");
+            assert!(!b.here("in.bin").exists());
+        }
+    }
 }

@@ -90,6 +90,16 @@ pub fn open(w: &Window, name: &str) {
                             eprintln!("TEST other file: {:?}", std::fs::copy(format!("{b}/box/here/z/same.bin"), format!("{b}/box/dav/same.bin")));
                             continue;
                         }
+                        ["rm", place] => {
+                            let Some(a) = Location::from_key(place) else { continue };
+                            match crate::fs::registry::get(&a.vfs).and_then(|v| v.stat(&a.path)) {
+                                Ok(e) => drop(crate::ops::delete(vec![e], false)),
+                                Err(e) => {
+                                    eprintln!("TEST {l}: not there: {e}");
+                                    continue;
+                                }
+                            }
+                        }
                         ["again"] => crate::ops::retry(last.unwrap_or(0)),
                         [what, places, how] => {
                             let Some((a, b)) = places.split_once(">>") else { continue };

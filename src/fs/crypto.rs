@@ -43,8 +43,12 @@ fn locked() -> FsError {
 fn damaged() -> FsError {
     FsError::new(t("This vault's settings files are damaged or weren't made by Cryptomator."))
 }
+/// One file in the vault, not the vault itself.
+fn damaged_file() -> FsError {
+    FsError::new(t("This file in the vault is damaged or incomplete. It was left as it is."))
+}
 fn data_error() -> std::io::Error {
-    std::io::Error::other(t("This vault's settings files are damaged or weren't made by Cryptomator."))
+    std::io::Error::other(t("This file in the vault is damaged or incomplete. It was left as it is."))
 }
 
 fn vault_error(e: VaultError) -> FsError {
@@ -477,9 +481,10 @@ impl Vfs for CryptoVfs {
         let cp = n.content_path();
         let mut src = inner.open_read(&cp)?;
         let mut hb = [0u8; crypt::HEADER_SIZE];
-        src.read_exact(&mut hb).map_err(|_| damaged())?;
-        let header = c.decrypt_header(&hb).map_err(|_| damaged())?;
-        let size = crypt::cleartext_size(st.size).unwrap_or(0);
+        src.read_exact(&mut hb).map_err(|_| damaged_file())?;
+        let header = c.decrypt_header(&hb).map_err(|_| damaged_file())?;
+        // A length no whole file has: never read as an empty one.
+        let size = crypt::cleartext_size(st.size).ok_or_else(damaged_file)?;
         Ok(Box::new(DecReader { c, inner_vfs: inner, path: cp, inner: src, inner_pos: crypt::HEADER_SIZE as u64, header, size, pos: 0, buf: vec![], buf_chunk: None }))
     }
 

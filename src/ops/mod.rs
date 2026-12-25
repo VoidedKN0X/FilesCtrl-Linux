@@ -448,14 +448,25 @@ fn copy_file(src: &dyn Vfs, e: &FileEntry, dst: &dyn Vfs, target: &str, t: &Task
 /// Puts [tmp] in the place of [old]: the old one goes only now that the new one is complete. Returns
 /// whether [source] is still there afterwards; when it isn't, it was the old one itself.
 fn swap_in(src: &dyn Vfs, source: &str, dst: &dyn Vfs, tmp: &str, old: &FileEntry, name: &str) -> R<bool> {
+    let kept = || FsError::new(f("The new {name} couldn't be put in place; it's kept as {temporary}", &[("name", &name), ("temporary", &paths::name(tmp))]));
     if let Err(e) = delete_tree(dst, old, None) {
-        if let Ok(x) = dst.stat(tmp) {
-            let _ = delete_tree(dst, &x, None);
+        // Only the answer may have got lost: when the old one is gone, it goes on. [tmp] is thrown away
+        // only while the source is surely there: the old one can have been the source itself.
+        let there = lookup(dst, &old.path);
+        if !matches!(there, Ok(None)) {
+            if there.is_err() || !matches!(lookup(src, source), Ok(Some(_))) {
+                return Err(kept());
+            }
+            if let Ok(x) = dst.stat(tmp) {
+                let _ = delete_tree(dst, &x, None);
+            }
+            return Err(e);
         }
-        return Err(e);
     }
     let left = lookup(src, source);
-    dst.rename(tmp, &old.path).map_err(|_| FsError::new(f("The new {name} couldn't be put in place; it's kept as {temporary}", &[("name", &name), ("temporary", &paths::name(tmp))])))?;
+    if !matches!(move_within(dst, tmp, &old.path), Ok(true)) {
+        return Err(kept());
+    }
     Ok(left?.is_some())
 }
 
@@ -637,6 +648,21 @@ fn move_within(v: &dyn Vfs, from: &str, to: &str) -> R<bool> {
     }
 }
 
+/// Puts the old file, that stepped aside for a new one, back in its place. When that can't be, the
+/// error says where it is.
+fn put_back(v: &dyn Vfs, aside: &str, old: &FileEntry) -> R<()> {
+    match move_within(v, aside, &old.path) {
+        Ok(true) => Ok(()),
+        // It never stepped aside.
+        Err(e) if e.is_not_found() => Ok(()),
+        _ => Err(old_kept(old, aside)),
+    }
+}
+
+fn old_kept(old: &FileEntry, aside: &str) -> FsError {
+    FsError::new(f("The old {name} is kept as {temporary}: it couldn't be put back or removed", &[("name", &old.name), ("temporary", &paths::name(aside))]))
+}
+
 /// [job]: what an earlier try did.
 fn paste_job(items: Vec<FileEntry>, dest: Location, mv: bool, conflict: Conflict, job: JobRef) -> Arc<Task> {
     let n = items.len() as i64;
@@ -743,16 +769,22 @@ fn paste_job(items: Vec<FileEntry>, dest: Location, mv: bool, conflict: Conflict
                 if let Some(x) = &old {
                     // The old one steps aside, and goes once the new one is there.
                     let aside = temporary(&*dst, &target, t)?;
-                    if move_within(&*dst, &x.path, &aside)? {
+                    let stepped = move_within(&*dst, &x.path, &aside);
+                    if stepped.is_err() {
+                        put_back(&*dst, &aside, x)?;
+                    }
+                    if stepped? {
                         let r = move_within(&*dst, &src.path, &target);
                         if matches!(r, Ok(true)) {
                             moved();
                             let mut a = x.clone();
                             a.path = aside;
-                            delete_tree(&*dst, &a, None)?;
+                            if delete_tree(&*dst, &a, None).is_err() && !matches!(lookup(&*dst, &a.path), Ok(None)) {
+                                t.warn(old_kept(x, &a.path).to_string());
+                            }
                             continue;
                         }
-                        dst.rename(&aside, &x.path)?;
+                        put_back(&*dst, &aside, x)?;
                         r?;
                     }
                 } else if lookup(&*dst, &target)?.is_none() && move_within(&*dst, &src.path, &target)? {
@@ -814,7 +846,8 @@ pub fn delete(items: Vec<FileEntry>, resume: bool) -> Arc<Task> {
         for e in &items {
             t.check()?;
             let v = registry::get(&e.vfs)?;
-            if resume && !v.exists(&e.path) {
+            // Gone since the last try; no answer isn't "gone", and a broken link is still there.
+            if resume && lookup(&*v, &e.path)?.is_none() && !v.exists(&e.path) {
                 t.file_done();
                 continue;
             }

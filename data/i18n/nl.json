@@ -707,5 +707,7 @@
 "Erase everything": "Alles wissen",
 "Couldn't delete everything, so the app lock stays on. Try again.": "Kon niet alles verwijderen, dus de app-vergrendeling blijft aan. Probeer het opnieuw.",
 "At least {n} digits, different from your phone's PIN. If you forget it, the only way on is to erase everything in FilesCtrl.": "Minstens {n} cijfers, anders dan de pincode van je telefoon. Vergeet je ze, dan kun je alleen verder door alles in FilesCtrl te wissen.",
-"Couldn't confirm it's you": "Kon niet bevestigen dat jij het bent"
+"Couldn't confirm it's you": "Kon niet bevestigen dat jij het bent",
+"This file in the vault is damaged or incomplete. It was left as it is.": "Dit bestand in de kluis is beschadigd of onvolledig. Er is niets aan veranderd.",
+"The old {name} is kept as {temporary}: it couldn't be put back or removed": "De oude {name} staat nu als {temporary}: terugzetten of verwijderen lukte niet"
 }
