@@ -126,6 +126,8 @@ fn player(win: &Window, page: &adw::NavigationPage, tv: &adw::ToolbarView, e: &F
     let dragging = Rc::new(Cell::new(false));
     // The player got as far as being able to play.
     let ready = Rc::new(Cell::new(false));
+    // It said what is wrong: nothing else comes over that.
+    let failed = Rc::new(Cell::new(false));
     let position = {
         let (hand, playing, duration) = (hand.clone(), playing.clone(), duration.clone());
         move || {
@@ -207,7 +209,7 @@ fn player(win: &Window, page: &adw::NavigationPage, tv: &adw::ToolbarView, e: &F
     let bus = pb.bus().expect("bus");
     let watch = {
         let (title, artist, fail, sp, name, hand) = (title.clone(), artist.clone(), fail.clone(), set_playing.clone(), e.name.clone(), hand.clone());
-        let (ready, pb) = (ready.clone(), pb.clone());
+        let (ready, failed, playing, pb) = (ready.clone(), failed.clone(), playing.clone(), pb.clone());
         bus.add_watch_local(move |_, msg| {
             use gst::MessageView;
             if let MessageView::StateChanged(s) = msg.view() {
@@ -234,6 +236,9 @@ fn player(win: &Window, page: &adw::NavigationPage, tv: &adw::ToolbarView, e: &F
                     }
                 }
                 MessageView::Error(er) => {
+                    failed.set(true);
+                    playing.set(false);
+                    hand.set_state(gst::State::Null);
                     fail(&er.error().message().to_string());
                 }
                 MessageView::Eos(_) => sp(false),
@@ -254,7 +259,7 @@ fn player(win: &Window, page: &adw::NavigationPage, tv: &adw::ToolbarView, e: &F
         let since = std::time::Instant::now();
         let wk = page.downgrade();
         glib::timeout_add_local(std::time::Duration::from_millis(250), move || {
-            if wk.upgrade().is_none() {
+            if wk.upgrade().is_none() || failed.get() {
                 return glib::ControlFlow::Break;
             }
             // (Opening the sound output is part of a state change, or of the player's own work after it.)
