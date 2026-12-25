@@ -315,7 +315,7 @@ fn ask_export(win: &Window) {
                 w3.toast(match ok {
                     Some(true) => t("Settings saved"),
                     Some(false) => t("Couldn't save the file"),
-                    None => t("Nothing was saved: your saved servers or bookmarks can't be opened right now. Try again in a moment."),
+                    None => t("Nothing was saved: your servers or bookmarks can't be opened now."),
                 });
             });
         });
