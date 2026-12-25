@@ -13,6 +13,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use crate::data::{guard, lock, paths};
 
 const MARKER: &str = "reset-started";
+/// The lock's own files (intact.rs) and the marker: they go last.
+const KEEP: [&str; 5] = ["lock.json", "lock.json.copy", "lock.json.tries", "lock.json.writer", MARKER];
 /// The keyring items that are the app lock itself: they go with the lock, after everything else.
 const LOCK_ITEMS: [&str; 4] = ["lock-mark", "lock-pepper", "vault", "vault-bio"];
 /// The last try left something behind (the lock screen says so).
@@ -100,6 +102,8 @@ pub fn finish() {
     // (The settings say whether there is a lock, so they go with it.)
     let _ = std::fs::remove_file(paths::config_dir().join("settings.json"));
     test_kill("unlocked");
+    crate::intact::forget(&dir());
+    crate::intact::forget(&paths::config_dir());
     let _ = std::fs::remove_file(&marker);
     sync_dir(&dir());
     if !marker.exists() {
@@ -152,7 +156,7 @@ fn erase() -> bool {
     let _ = crate::rt::rt().block_on(forget_items());
     let mut ok = true;
     ok &= empty(&paths::config_dir(), &["settings.json"]);
-    ok &= empty(&paths::files_dir(), &["lock.json", MARKER]);
+    ok &= empty(&paths::files_dir(), &KEEP);
     ok &= empty(&paths::cache_dir(), &[]);
     ok
 }
@@ -171,7 +175,7 @@ mod tests {
             std::fs::write(d.join(f), "x").unwrap();
         }
         std::os::unix::fs::symlink(d.join("other"), d.join("own/link")).unwrap();
-        assert!(empty(&d.join("own"), &["lock.json"]));
+        assert!(empty(&d.join("own"), &KEEP));
         assert_eq!(std::fs::read_dir(d.join("own")).unwrap().count(), 1);
         assert!(d.join("other/kept.txt").exists(), "what a link points to stays");
         assert!(empty(&d.join("not-there"), &[]));

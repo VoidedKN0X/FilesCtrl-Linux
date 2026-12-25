@@ -10,6 +10,9 @@ mod dbus;
 mod events;
 mod fs;
 mod i18n;
+// (Shared: each app uses the part it needs.)
+#[allow(dead_code)]
+mod intact;
 mod ops;
 mod rt;
 mod theme;
@@ -89,20 +92,16 @@ fn quit_on_term() {
 fn main() -> glib::ExitCode {
     data::guard::harden_process();
     let _ = rt::rt();
+    // How the lock's file is, before anything is written.
+    data::lock::init();
     // "Forgot PIN?": what it started is finished before anything shows.
     data::reset::finish();
     data::sealed::start();
     // The app lock's state in the keyring and in the app's files are brought in line, off the start
     // path (it asks the keyring). A lock that was taken off by deleting a file comes back on.
     std::thread::spawn(|| {
-        if data::lock::reconcile() {
-            gtk::glib::MainContext::default().invoke(|| {
-                match ui::window::Window::current() {
-                    Some(w) => w.show_lock(),
-                    None => data::lock::lock(),
-                }
-            });
-        }
+        let turned_on = data::lock::reconcile();
+        gtk::glib::MainContext::default().invoke(move || ui::lock::settled(turned_on));
     });
     // Test runs only: add a server (secrets encrypted with the test keyring items), or remove the
     // test keyring items again.

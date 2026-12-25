@@ -1711,19 +1711,20 @@ impl Browser {
         let busy = dialogs::busy(&self.win, t("Unlocking…"));
         rt::spawn_local(async move {
             let id2 = id.clone();
-            let r = rt::thread(move || -> Result<(), FsError> {
+            // Ok(false): open, but the password couldn't be remembered.
+            let r = rt::thread(move || -> Result<bool, FsError> {
                 let v = registry::vault(&id2)?;
                 v.unlock(&pw)?;
-                if remember {
-                    let _ = vaultpw::save(&id2, &pw);
-                }
-                Ok(())
+                Ok(!remember || vaultpw::save(&id2, &pw).is_ok())
             })
             .await;
             busy.force_close();
             let Some(b) = w.upgrade() else { return };
             match r {
-                Ok(()) => {
+                Ok(saved) => {
+                    if !saved {
+                        b.win.toast(t("This couldn't be saved. Is this phone's storage full?"));
+                    }
                     if b.location().vfs == id {
                         b.load(false);
                     } else {
@@ -1731,7 +1732,7 @@ impl Browser {
                     }
                 }
                 Err(e) if matches!(e.kind, ErrKind::Password { .. }) && from_saved => {
-                    vaultpw::forget(&id);
+                    let _ = vaultpw::forget(&id);
                     b.prompt_vault(&id, Some(t("The saved password didn't work any more, so it was forgotten. Enter the password.").into()), false);
                 }
                 Err(e) if matches!(e.kind, ErrKind::Password { .. }) => b.prompt_vault(&id, None, true),
@@ -1822,9 +1823,9 @@ impl Browser {
         if loc.is_vault() && vaultpw::has(&loc.vfs) {
             let (w2, id) = (w.clone(), loc.vfs.clone());
             items.push(Some(item("dialog-password-symbolic", t("Forget saved password"), move || {
-                vaultpw::forget(&id);
+                let gone = vaultpw::forget(&id).is_ok();
                 if let Some(b) = w2.upgrade() {
-                    b.win.toast(t("Saved password forgotten"));
+                    b.win.toast(if gone { t("Saved password forgotten") } else { t("This couldn't be saved. Is this phone's storage full?") });
                 }
             })));
         }

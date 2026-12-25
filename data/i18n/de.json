@@ -1,4 +1,5 @@
 {
+"This couldn't be set aside, so nothing has changed. Is this phone's storage full?": "Das konnte nicht beiseitegelegt werden, es hat sich also nichts geändert. Ist der Speicher dieses Telefons voll?",
 "This phone's keyring isn't answering, so this can't be saved now. Try again in a moment.": "Der Schlüsselbund dieses Telefons antwortet nicht, daher kann das gerade nicht gespeichert werden. Versuche es gleich noch einmal.",
 "This phone's keyring isn't answering, and it keeps the key that opens them. Nothing is lost: they come back by themselves when the keyring answers. Files on this phone work as usual.": "Der Schlüsselbund dieses Telefons antwortet nicht, und er verwahrt den Schlüssel, der sie öffnet. Nichts ist verloren: Sie kommen von selbst zurück, sobald der Schlüsselbund antwortet. Dateien auf diesem Telefon funktionieren wie gewohnt.",
 "The saved password can't be read from this phone's keyring now. Try again in a moment; if it stays like this, enter the password again.": "Das gespeicherte Passwort kann gerade nicht aus dem Schlüsselbund dieses Telefons gelesen werden. Versuche es gleich noch einmal; bleibt es so, gib das Passwort erneut ein.",
@@ -709,5 +710,16 @@
 "At least {n} digits, different from your phone's PIN. If you forget it, the only way on is to erase everything in FilesCtrl.": "Mindestens {n} Ziffern, nicht dieselbe wie die PIN deines Smartphones. Vergisst du sie, geht es nur weiter, wenn du alles in FilesCtrl löschst.",
 "Couldn't confirm it's you": "Es ließ sich nicht bestätigen, dass du es bist",
 "This file in the vault is damaged or incomplete. It was left as it is.": "Diese Datei im Tresor ist beschädigt oder unvollständig. Sie wurde nicht verändert.",
-"The old {name} is kept as {temporary}: it couldn't be put back or removed": "{name} (alt) heißt jetzt {temporary}: Zurücklegen oder Löschen ging nicht"
+"The old {name} is kept as {temporary}: it couldn't be put back or removed": "{name} (alt) heißt jetzt {temporary}: Zurücklegen oder Löschen ging nicht",
+"Waiting for the keyring": "Warten auf den Schlüsselbund",
+"It isn't clear whether the app lock is on, because its file couldn't be read. This phone's keyring knows, and FilesCtrl goes on by itself as soon as it answers.": "Es ist unklar, ob die App-Sperre an ist, weil ihre Datei nicht gelesen werden konnte. Der Schlüsselbund dieses Telefons weiß es, und FilesCtrl macht von selbst weiter, sobald er antwortet.",
+"Unlocked, but this couldn't be saved. Is this phone's storage full?": "Entsperrt, aber das konnte nicht gespeichert werden. Ist der Speicher dieses Telefons voll?",
+"App lock: what it saved was damaged, so the lock is off now. Set a PIN again.": "App-Sperre: Was sie gespeichert hatte, war beschädigt, deshalb ist die Sperre jetzt aus. Lege wieder eine PIN fest.",
+"Something saved couldn't be read": "Etwas Gespeichertes konnte nicht gelesen werden",
+"What couldn't be read was not deleted.": "Was nicht gelesen werden konnte, wurde nicht gelöscht.",
+"Settings: some are back to what they were at the start, and your servers no longer show in other apps. Check them.": "Einstellungen: Einige sind wieder wie am Anfang, und deine Server erscheinen nicht mehr in anderen Apps. Prüfe sie.",
+"Servers: one or more may be missing. Add them again.": "Server: Einer oder mehrere können fehlen. Füge sie wieder hinzu.",
+"Bookmarks: some may be missing.": "Lesezeichen: Einige können fehlen.",
+"Saved vault passwords: you may have to enter them again.": "Gespeicherte Tresor-Passwörter: Du musst sie vielleicht erneut eingeben.",
+"This couldn't be saved. Is this phone's storage full?": "Das konnte nicht gespeichert werden. Ist der Speicher dieses Telefons voll?"
 }

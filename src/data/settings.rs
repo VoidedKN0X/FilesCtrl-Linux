@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde::{Deserialize, Serialize};
 
+use crate::intact::{self, State};
 use crate::data::paths;
 
 /// Seconds away before the app lock asks again; -1 = only when the app restarts.
@@ -82,7 +83,7 @@ impl Default for Settings {
 
 static CACHE: Mutex<Option<Settings>> = Mutex::new(None);
 
-fn path() -> std::path::PathBuf {
+pub fn path() -> std::path::PathBuf {
     paths::config_dir().join("settings.json")
 }
 
@@ -102,12 +103,26 @@ fn clean(mut s: Settings) -> Settings {
     s
 }
 
+/// What can't be read is as it was at first, and what might have been turned off for your privacy stays off. A copy of the file as it
+/// was is kept (intact.rs).
+fn read_file() -> Settings {
+    let (mut s, state) = intact::load_checked::<Settings>(&path());
+    if state.suspect() {
+        s.servers_in_other_apps = false;
+        s.launcher_bookmarks = false;
+    }
+    if state == State::Damaged {
+        let _ = intact::write(&path(), &serde_json::to_vec_pretty(&s).unwrap_or_default());
+    }
+    s
+}
+
 pub fn load() -> Settings {
     let mut c = CACHE.lock().unwrap();
     if let Some(s) = c.as_ref() {
         return s.clone();
     }
-    let s: Settings = std::fs::read(path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    let s: Settings = read_file();
     let s = clean(s);
     *c = Some(s.clone());
     s
@@ -119,14 +134,14 @@ pub fn update(f: impl FnOnce(&mut Settings)) -> Settings {
         let mut c = CACHE.lock().unwrap();
         let mut s = c.clone().unwrap_or_else(|| {
             drop(c.take());
-            std::fs::read(path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+            read_file()
         });
         f(&mut s);
         let s = clean(s);
         *c = Some(s.clone());
         s
     };
-    let _ = paths::write_atomic(&path(), &serde_json::to_vec_pretty(&s).unwrap_or_default());
+    let _ = intact::write(&path(), &serde_json::to_vec_pretty(&s).unwrap_or_default());
     crate::events::send(crate::events::Event::Settings);
     s
 }

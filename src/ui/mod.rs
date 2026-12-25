@@ -15,6 +15,7 @@ pub mod glow;
 pub mod home;
 pub mod cover;
 pub mod lock;
+pub mod unreadable;
 pub mod picker;
 pub mod places;
 pub mod server_edit;

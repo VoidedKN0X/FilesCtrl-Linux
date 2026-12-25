@@ -782,8 +782,11 @@ pub fn open(win: &Window, id: Option<&str>) {
             let Some(fm) = w.upgrade() else { return };
             let (id, fm2) = (ex.id.clone(), fm.clone());
             confirm(fm.win.widget(), &f("Remove {name}?", &[("name", &ex.title())]), t("This only forgets the server in FilesCtrl. Nothing on the server is deleted."), t("Remove"), true, move || {
+                if let Err(e) = servers::remove(&id) {
+                    fm2.win.toast(&format!("{} {e}", t("This couldn't be saved. Is this phone's storage full?")));
+                    return;
+                }
                 crate::data::bookmarks::remove_server(&id);
-                servers::remove(&id);
                 close(&fm2);
             });
         });

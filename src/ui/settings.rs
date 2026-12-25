@@ -110,8 +110,7 @@ fn build(win: &Window, col: &gtk::Box) {
         r.set_activatable(true);
         let w = win.clone();
         r.connect_activated(move |_| {
-            vaultpw::forget_all();
-            w.toast(t("Saved password forgotten"));
+            w.toast(if vaultpw::forget_all() { t("Saved password forgotten") } else { t("This couldn't be saved. Is this phone's storage full?") });
             events::emit(&Event::Settings);
         });
     } else {

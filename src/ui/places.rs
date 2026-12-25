@@ -482,9 +482,11 @@ fn unreadable_card(win: &Window) -> gtk::Box {
     }));
     let w = win.clone();
     let without = flat(t("Start without them"), move |_| {
-        confirm(w.widget(), t("Start without your saved servers and bookmarks?"), t("Only do this if trying again doesn't help. What can't be opened is kept aside on this phone, not deleted, but FilesCtrl won't show it. You can then add your servers and bookmarks again."), t("Start without them"), true, || {
-            servers::start_empty();
-            bookmarks::start_empty();
+        let w2 = w.clone();
+        confirm(w.widget(), t("Start without your saved servers and bookmarks?"), t("Only do this if trying again doesn't help. What can't be opened is kept aside on this phone, not deleted, but FilesCtrl won't show it. You can then add your servers and bookmarks again."), t("Start without them"), true, move || {
+            if !(servers::start_empty() & bookmarks::start_empty()) {
+                w2.toast(t("This couldn't be set aside, so nothing has changed. Is this phone's storage full?"));
+            }
         });
     });
     // (Not while the keyring is only silent: they may be back in a moment.)

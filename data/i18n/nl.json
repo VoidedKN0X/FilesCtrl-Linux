@@ -1,4 +1,5 @@
 {
+"This couldn't be set aside, so nothing has changed. Is this phone's storage full?": "Dit kon niet apart gezet worden, dus er is niets veranderd. Is de opslag van deze telefoon vol?",
 "This phone's keyring isn't answering, so this can't be saved now. Try again in a moment.": "De sleutelbos van deze telefoon antwoordt niet, dus dit kan nu niet worden bewaard. Probeer het zo opnieuw.",
 "This phone's keyring isn't answering, and it keeps the key that opens them. Nothing is lost: they come back by themselves when the keyring answers. Files on this phone work as usual.": "De sleutelbos van deze telefoon antwoordt niet, en die bewaart de sleutel die ze opent. Er is niets verloren: ze komen vanzelf terug als de sleutelbos antwoordt. Bestanden op deze telefoon werken zoals altijd.",
 "The saved password can't be read from this phone's keyring now. Try again in a moment; if it stays like this, enter the password again.": "Het bewaarde wachtwoord kan nu niet uit de sleutelbos van deze telefoon worden gelezen. Probeer het zo opnieuw; blijft het zo, geef het wachtwoord dan opnieuw in.",
@@ -709,5 +710,16 @@
 "At least {n} digits, different from your phone's PIN. If you forget it, the only way on is to erase everything in FilesCtrl.": "Minstens {n} cijfers, anders dan de pincode van je telefoon. Vergeet je ze, dan kun je alleen verder door alles in FilesCtrl te wissen.",
 "Couldn't confirm it's you": "Kon niet bevestigen dat jij het bent",
 "This file in the vault is damaged or incomplete. It was left as it is.": "Dit bestand in de kluis is beschadigd of onvolledig. Er is niets aan veranderd.",
-"The old {name} is kept as {temporary}: it couldn't be put back or removed": "De oude {name} staat nu als {temporary}: terugzetten of verwijderen lukte niet"
+"The old {name} is kept as {temporary}: it couldn't be put back or removed": "De oude {name} staat nu als {temporary}: terugzetten of verwijderen lukte niet",
+"Waiting for the keyring": "Wachten op de sleutelbos",
+"It isn't clear whether the app lock is on, because its file couldn't be read. This phone's keyring knows, and FilesCtrl goes on by itself as soon as it answers.": "Het is niet duidelijk of de app-vergrendeling aanstaat, omdat het bestand ervan niet gelezen kon worden. De sleutelbos van deze telefoon weet het, en FilesCtrl gaat vanzelf verder zodra die antwoordt.",
+"Unlocked, but this couldn't be saved. Is this phone's storage full?": "Ontgrendeld, maar dit kon niet worden opgeslagen. Is de opslag van deze telefoon vol?",
+"App lock: what it saved was damaged, so the lock is off now. Set a PIN again.": "App-vergrendeling: wat ervan was opgeslagen, was beschadigd, dus de vergrendeling staat nu uit. Stel opnieuw een pincode in.",
+"Something saved couldn't be read": "Iets dat was opgeslagen kon niet gelezen worden",
+"What couldn't be read was not deleted.": "Wat niet gelezen kon worden, is niet verwijderd.",
+"Settings: some are back to what they were at the start, and your servers no longer show in other apps. Check them.": "Instellingen: sommige staan weer zoals in het begin, en je servers zijn niet meer te zien in andere apps. Kijk ze na.",
+"Servers: one or more may be missing. Add them again.": "Servers: er kunnen er een of meer ontbreken. Voeg ze opnieuw toe.",
+"Bookmarks: some may be missing.": "Bladwijzers: er kunnen er ontbreken.",
+"Saved vault passwords: you may have to enter them again.": "Bewaarde kluiswachtwoorden: je moet ze misschien opnieuw invoeren.",
+"This couldn't be saved. Is this phone's storage full?": "Dit kon niet worden opgeslagen. Is de opslag van deze telefoon vol?"
 }

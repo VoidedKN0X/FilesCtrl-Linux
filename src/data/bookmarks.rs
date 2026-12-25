@@ -6,6 +6,7 @@ use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 
+use crate::intact::{self, State};
 use crate::data::{paths, sealed};
 use crate::fs::Location;
 use crate::i18n::t;
@@ -32,7 +33,7 @@ struct Store {
 
 static STORE: Mutex<Store> = Mutex::new(Store { list: vec![], loaded: false, unreadable: false });
 
-fn path() -> std::path::PathBuf {
+pub fn path() -> std::path::PathBuf {
     paths::files_dir().join("bookmarks.json")
 }
 
@@ -41,9 +42,21 @@ fn ensure(s: &mut Store) {
         return;
     }
     s.loaded = true;
-    let Ok(text) = std::fs::read_to_string(path()) else { return };
+    let text = match intact::bytes(&path()) {
+        Ok(Some(b)) => String::from_utf8_lossy(&b).into_owned(),
+        Ok(None) => return,
+        Err(_) => {
+            s.unreadable = true;
+            return;
+        }
+    };
     match sealed::open(text.trim()) {
-        Some(plain) => s.list = serde_json::from_str(&plain).unwrap_or_default(),
+        Some(plain) => {
+            // What can't be read costs only itself, and a copy of the whole file is kept.
+            let (d, state) = intact::parse::<Vec<Bookmark>>(&path(), plain.as_bytes());
+            s.list = d;
+            s.unreadable = state == State::Untouchable;
+        }
         None => s.unreadable = true,
     }
 }
@@ -55,7 +68,7 @@ fn persist(s: &Store) -> Result<(), String> {
     let json = serde_json::to_string(&s.list).unwrap_or_default();
     let old = std::fs::read_to_string(path()).unwrap_or_default();
     let Some(text) = sealed::seal(&json, &old) else { return Err(t("This phone's keyring isn't answering, so this can't be saved now. Try again in a moment.").into()) };
-    paths::write_atomic(&path(), text.as_bytes()).map_err(|e| e.to_string())
+    intact::write(&path(), text.as_bytes()).map_err(|e| e.to_string())
 }
 
 fn changed() {
@@ -132,15 +145,21 @@ pub fn retry() {
     changed();
 }
 
-pub fn start_empty() {
+/// False: what is there couldn't be set aside, and nothing has changed.
+pub fn start_empty() -> bool {
     let mut s = STORE.lock().unwrap();
-    let p = path();
-    if p.exists() {
-        let _ = std::fs::rename(&p, p.with_file_name(format!("bookmarks.unreadable-{}.json", paths::now_ms())));
+    ensure(&mut s);
+    // (What can be opened stays.)
+    if !s.unreadable {
+        return true;
+    }
+    if !super::servers::set_aside(&path()) {
+        return false;
     }
     s.list.clear();
     s.unreadable = false;
     s.loaded = true;
     drop(s);
     changed();
+    true
 }

@@ -9,42 +9,56 @@ use crate::data::{paths, servers};
 
 static CACHE: Mutex<Option<BTreeMap<String, String>>> = Mutex::new(None);
 
-fn path() -> std::path::PathBuf {
+pub fn path() -> std::path::PathBuf {
     paths::files_dir().join("vault-passwords.json")
 }
 
-fn with<T>(f: impl FnOnce(&mut BTreeMap<String, String>) -> T, write: bool) -> T {
+fn with<T>(f: impl FnOnce(&BTreeMap<String, String>) -> T) -> T {
     let mut c = CACHE.lock().unwrap();
-    let m = c.get_or_insert_with(|| std::fs::read(path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default());
-    let r = f(m);
-    if write {
-        let _ = paths::write_atomic(&path(), &serde_json::to_vec(m).unwrap_or_default());
+    f(c.get_or_insert_with(|| crate::intact::load(&path())))
+}
+
+/// Changes the list. When it can't be written nothing changes, here either.
+fn change(f: impl FnOnce(&mut BTreeMap<String, String>)) -> Result<(), String> {
+    let mut c = CACHE.lock().unwrap();
+    let m = c.get_or_insert_with(|| crate::intact::load(&path()));
+    let mut new = m.clone();
+    f(&mut new);
+    if new == *m {
+        return Ok(());
     }
-    r
+    let j = serde_json::to_vec(&new).map_err(|e| e.to_string())?;
+    crate::intact::write(&path(), &j).map_err(|e| e.to_string())?;
+    *m = new;
+    Ok(())
 }
 
 pub fn has(vault_id: &str) -> bool {
-    with(|m| m.contains_key(vault_id), false)
+    with(|m| m.contains_key(vault_id))
 }
 
 pub fn count() -> usize {
-    with(|m| m.len(), false)
+    with(|m| m.len())
 }
 
 /// The saved password, when there is one and it can be opened now.
 pub fn get(vault_id: &str) -> Option<String> {
-    let enc = with(|m| m.get(vault_id).cloned(), false)?;
+    let enc = with(|m| m.get(vault_id).cloned())?;
     servers::decrypt_secret(&enc).filter(|s| !s.is_empty())
 }
 
 pub fn save(vault_id: &str, password: &str) -> Result<(), String> {
     let enc = servers::encrypt_secret(password)?;
-    with(|m| m.insert(vault_id.to_string(), enc), true);
-    Ok(())
+    change(|m| {
+        m.insert(vault_id.to_string(), enc);
+    })
 }
 
-pub fn forget(vault_id: &str) {
-    with(|m| m.remove(vault_id), true);
+/// Err: it is still on this phone.
+pub fn forget(vault_id: &str) -> Result<(), String> {
+    change(|m| {
+        m.remove(vault_id);
+    })
 }
 
 /// True when none is left on disk.
@@ -56,13 +70,10 @@ pub fn forget_all() -> bool {
 /// Re-encrypts every secret from the lock's key [from] to [to] (None: without the lock). What can't
 /// be opened stays as it is. False: it couldn't be saved.
 pub fn rewrap(from: Option<[u8; 32]>, to: Option<[u8; 32]>) -> bool {
-    with(
-        |m| {
-            for v in m.values_mut() {
-                *v = servers::rewrapped(v, from, to);
-            }
-        },
-        true,
-    );
-    true
+    change(|m| {
+        for v in m.values_mut() {
+            *v = servers::rewrapped(v, from, to);
+        }
+    })
+    .is_ok()
 }

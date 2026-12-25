@@ -7,6 +7,7 @@ use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 
+use crate::intact::{self, State};
 use crate::data::{keys, paths, sealed};
 use crate::i18n::t;
 
@@ -259,7 +260,7 @@ struct Store {
 
 static STORE: Mutex<Store> = Mutex::new(Store { list: vec![], loaded: false, unreadable: false });
 
-fn path() -> std::path::PathBuf {
+pub fn path() -> std::path::PathBuf {
     paths::files_dir().join("servers.json")
 }
 
@@ -273,9 +274,21 @@ fn ensure(s: &mut Store) {
         return;
     }
     s.loaded = true;
-    let Ok(text) = std::fs::read_to_string(path()) else { return };
+    let text = match intact::bytes(&path()) {
+        Ok(Some(b)) => String::from_utf8_lossy(&b).into_owned(),
+        Ok(None) => return,
+        Err(_) => {
+            s.unreadable = true;
+            return;
+        }
+    };
     match sealed::open(text.trim()) {
-        Some(plain) => s.list = serde_json::from_str::<Disk>(&plain).map(|d| d.list).unwrap_or_default(),
+        Some(plain) => {
+            // What can't be read costs only itself, and a copy of the whole file is kept.
+            let (d, state) = intact::parse::<Disk>(&path(), plain.as_bytes());
+            s.list = d.list;
+            s.unreadable = state == State::Untouchable;
+        }
         None => s.unreadable = true,
     }
 }
@@ -287,7 +300,7 @@ fn persist(s: &Store) -> Result<(), String> {
     let json = serde_json::to_string(&Disk { list: s.list.clone() }).unwrap_or_default();
     let old = std::fs::read_to_string(path()).unwrap_or_default();
     let Some(text) = sealed::seal(&json, &old) else { return Err(t("This phone's keyring isn't answering, so this can't be saved now. Try again in a moment.").into()) };
-    paths::write_atomic(&path(), text.as_bytes()).map_err(|e| e.to_string())
+    intact::write(&path(), text.as_bytes()).map_err(|e| e.to_string())
 }
 
 fn opened(s: &NetServer) -> NetServer {
@@ -375,10 +388,12 @@ pub fn patch(id: &str, f: impl FnOnce(&mut NetServer)) -> Result<(), String> {
     Ok(())
 }
 
-pub fn remove(id: &str) {
+/// Err: it couldn't be deleted from the disk, so it is still there (it would be back at the next start).
+pub fn remove(id: &str) -> Result<(), String> {
     {
         let mut s = STORE.lock().unwrap();
         ensure(&mut s);
+        let before = s.list.clone();
         s.list.retain(|x| x.id != id);
         // Servers that went through it connect directly again.
         for x in s.list.iter_mut() {
@@ -386,10 +401,14 @@ pub fn remove(id: &str) {
                 x.jump_id.clear();
             }
         }
-        let _ = persist(&s);
+        if let Err(e) = persist(&s) {
+            s.list = before;
+            return Err(e);
+        }
     }
     crate::fs::registry::server_changed(id);
     crate::events::send(crate::events::Event::Servers);
+    Ok(())
 }
 
 /// Re-encrypts every secret from the lock's key [from] to [to] (None: without the lock). What can't
@@ -441,19 +460,40 @@ pub fn retry() {
     crate::events::send(crate::events::Event::Servers);
 }
 
-/// "Start without them": what can't be opened is kept aside, not deleted.
-pub fn start_empty() {
+/// Nothing is at [p] any more: what was there is kept aside as "<name>.unreadable-<time>.json". (Not to be seen is
+/// not gone.)
+pub fn set_aside(p: &std::path::Path) -> bool {
+    let gone = |p: &std::path::Path| p.symlink_metadata().is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound);
+    let name = p.file_stem().and_then(|n| n.to_str()).unwrap_or("file");
+    let mut n = paths::now_ms();
+    let aside = loop {
+        let a = p.with_file_name(format!("{name}.unreadable-{n}.json"));
+        if a.symlink_metadata().is_err() {
+            break a;
+        }
+        n += 1;
+    };
+    gone(p) || (std::fs::rename(p, aside).is_ok() && gone(p))
+}
+
+/// "Start without them": what can't be opened is kept aside, not deleted. False: that didn't work, and nothing has
+/// changed.
+pub fn start_empty() -> bool {
     let mut s = STORE.lock().unwrap();
-    let p = path();
-    if p.exists() {
-        let aside = p.with_file_name(format!("servers.unreadable-{}.json", paths::now_ms()));
-        let _ = std::fs::rename(&p, aside);
+    ensure(&mut s);
+    // (What can be opened stays.)
+    if !s.unreadable {
+        return true;
+    }
+    if !set_aside(&path()) {
+        return false;
     }
     s.list.clear();
     s.unreadable = false;
     s.loaded = true;
     drop(s);
     crate::events::send(crate::events::Event::Servers);
+    true
 }
 
 /// Saved SFTP servers that may be a jump host for [for_id]: direct ones, with a confirmed host key.
@@ -464,6 +504,29 @@ pub fn jump_candidates(for_id: &str) -> Vec<NetServer> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_cant_be_set_aside_isnt_taken_for_gone() {
+        use std::os::unix::fs::PermissionsExt;
+        unsafe extern "C" {
+            fn setfsuid(uid: u32) -> i32;
+        }
+        // (Also refused when the tests run as root.)
+        unsafe { setfsuid(65534) };
+        let d = std::env::temp_dir().join(format!("filesctrl-aside-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join("servers.json");
+        assert!(set_aside(&p), "nothing there");
+        std::fs::write(&p, b"x").unwrap();
+        std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o500)).unwrap();
+        assert!(!set_aside(&p));
+        std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o700)).unwrap();
+        assert!(p.exists() && set_aside(&p) && !p.exists());
+        std::fs::write(&p, b"y").unwrap();
+        assert!(set_aside(&p));
+        assert_eq!(std::fs::read_dir(&d).unwrap().count(), 2, "both are kept");
+        std::fs::remove_dir_all(&d).unwrap();
+    }
 
     #[test]
     fn urls_and_json() {

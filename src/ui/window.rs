@@ -206,7 +206,7 @@ impl Window {
         let toast = adw::Toast::new("");
         // Fewer characters a line when the text is large, or the message is measured wider than the screen,
         // too low for its lines, and the first and last line are cut off.
-        let chars = (34.0 * 98304.0 / gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304) as f64) as i32;
+        let chars = (30.0 * 98304.0 / gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304) as f64) as i32;
         let label = gtk::Label::builder().label(t).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).max_width_chars(chars).justify(gtk::Justification::Center).build();
         toast.set_custom_title(Some(&label));
         toast.set_timeout(4);
@@ -247,6 +247,7 @@ impl Window {
         if lock::enabled() && lock::is_locked() {
             self.show_lock();
         }
+        tell_unreadable(&self.0.win);
     }
 
     pub fn show_main(&self) {
@@ -405,4 +406,19 @@ pub fn location_for_uri(uri: &str) -> Option<(Location, bool)> {
     let path = glib::Uri::unescape_string(if rest.is_empty() { "/" } else { rest }, None::<&str>).map(|s| s.to_string()).unwrap_or_else(|| "/".into());
     let is_dir = file.query_file_type(gio::FileQueryInfoFlags::NONE, gio::Cancellable::NONE) == gio::FileType::Directory;
     Some((Location::new(format!("{}{}", registry::GIO, root), path), is_dir))
+}
+
+/// Says once what of the app's own files couldn't be read.
+/// Not behind the app lock: the note stays until it is unlocked (lock.rs asks again then).
+pub fn tell_unreadable(win: &adw::ApplicationWindow) {
+    if crate::ui::cover::shown(win) {
+        return;
+    }
+    crate::ui::unreadable::tell(win, &[
+        (crate::data::settings::path(), t("Settings: some are back to what they were at the start, and your servers no longer show in other apps. Check them.")),
+        (crate::data::servers::path(), t("Servers: one or more may be missing. Add them again.")),
+        (crate::data::bookmarks::path(), t("Bookmarks: some may be missing.")),
+        (crate::data::vaultpw::path(), t("Saved vault passwords: you may have to enter them again.")),
+        (crate::data::lock::lost_file(), t("App lock: what it saved was damaged, so the lock is off now. Set a PIN again.")),
+    ]);
 }
