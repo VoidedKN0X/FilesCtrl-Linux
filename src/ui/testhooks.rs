@@ -66,6 +66,7 @@ pub fn open(w: &Window, name: &str) {
         "picker" => crate::ui::picker::pick_folder(w, "Test", "OK", None, true, std::rc::Rc::new(|_l: Location| {})),
         // jobs:<file> — copies and moves one after the other, each line "mv|cp from>>to keep|replace|skip",
         // "again" (Try again) or "mode x" (written to <file>.mode, for the stand-in server).
+        #[cfg(feature = "testhooks")]
         "jobs" => {
             let file = arg.to_string();
             std::thread::spawn(move || {
