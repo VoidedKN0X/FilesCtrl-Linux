@@ -679,10 +679,10 @@ impl Browser {
             let lp = gtk::GestureLongPress::new();
             let (w2, li2) = (w.clone(), li.downgrade());
             lp.connect_pressed(move |g, _, _| {
+                crate::haptic::haptic(crate::app_id(), crate::haptic::FIRM);
                 if let (Some(b), Some(e)) = (w2.upgrade(), li2.upgrade().and_then(|l| l.item()).and_then(|o| entry_of(&o))) {
                     g.set_state(gtk::EventSequenceState::Claimed);
                     b.suppress_activate.set(glib::monotonic_time());
-                    crate::app::haptic("button-pressed");
                     b.toggle(&e);
                 }
             });
@@ -756,10 +756,10 @@ impl Browser {
             let lp = gtk::GestureLongPress::new();
             let (w2, li2) = (w.clone(), li.downgrade());
             lp.connect_pressed(move |g, _, _| {
+                crate::haptic::haptic(crate::app_id(), crate::haptic::FIRM);
                 if let (Some(b), Some(e)) = (w2.upgrade(), li2.upgrade().and_then(|l| l.item()).and_then(|o| entry_of(&o))) {
                     g.set_state(gtk::EventSequenceState::Claimed);
                     b.suppress_activate.set(glib::monotonic_time());
-                    crate::app::haptic("button-pressed");
                     b.toggle(&e);
                 }
             });

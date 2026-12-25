@@ -9,6 +9,7 @@ mod data;
 mod dbus;
 mod events;
 mod fs;
+mod haptic;
 mod i18n;
 // (Shared: each app uses the part it needs.)
 #[allow(dead_code)]

@@ -245,6 +245,7 @@ fn render(st: &Rc<St>) {
                 let lp = gtk::GestureLongPress::new();
                 let st3 = st.clone();
                 lp.connect_pressed(move |g, _, _| {
+                    crate::haptic::haptic(crate::app_id(), crate::haptic::FIRM);
                     g.set_state(gtk::EventSequenceState::Claimed);
                     show_in_folder(&st3, &np, isdir);
                 });
