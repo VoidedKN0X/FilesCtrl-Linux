@@ -1,0 +1,511 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! A move never loses anything: servers that store short, stop halfway, forget to answer or turn
+//! out to be the very place the files come from.
+
+use std::io::{Read, Seek, SeekFrom, Write};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+
+use super::*;
+use crate::fs::{Sink, Source, Space, local::LocalVfs};
+
+/// What goes wrong, for file names that hold the text.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Bad {
+    No,
+    /// Keeps half of the file and says it's all fine.
+    StoresHalf,
+    /// The upload breaks halfway.
+    Cuts,
+    /// And the half file can't be removed.
+    CutsAndStays,
+    /// Closing the file fails.
+    CloseFails,
+    /// Reading ends halfway as if that were the end of the file.
+    EndsEarly,
+    /// Can't say whether something exists.
+    NoAnswer,
+    /// Renames, but the answer gets lost.
+    RenameLost,
+}
+
+/// A server whose files are a folder of this PC.
+struct Srv {
+    id: String,
+    dir: PathBuf,
+    bad: Mutex<(Bad, &'static str)>,
+    /// Runs once when a file is opened for writing.
+    on_write: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+}
+
+impl Srv {
+    fn new(name: &str, dir: PathBuf) -> Arc<Srv> {
+        let s = Arc::new(Srv { id: format!("net:{name}"), dir, bad: Mutex::new((Bad::No, "")), on_write: Mutex::new(None) });
+        registry::put(name, s.clone());
+        s
+    }
+    fn set(&self, b: Bad, name: &'static str) {
+        *self.bad.lock().unwrap() = (b, name);
+    }
+    fn is(&self, b: Bad, path: &str) -> bool {
+        let g = self.bad.lock().unwrap();
+        g.0 == b && path.contains(g.1)
+    }
+    fn p(&self, path: &str) -> String {
+        format!("{}{}", self.dir.to_string_lossy(), path.trim_end_matches('/'))
+    }
+    fn e(&self, path: &str, mut e: FileEntry) -> FileEntry {
+        e.vfs = self.id.clone();
+        e.path = path.to_string();
+        e
+    }
+}
+
+struct Half {
+    inner: Box<dyn Source>,
+    left: u64,
+}
+impl Read for Half {
+    fn read(&mut self, b: &mut [u8]) -> std::io::Result<usize> {
+        let n = (b.len() as u64).min(self.left) as usize;
+        let n = self.inner.read(&mut b[..n])?;
+        self.left -= n as u64;
+        Ok(n)
+    }
+}
+impl Seek for Half {
+    fn seek(&mut self, _: SeekFrom) -> std::io::Result<u64> {
+        Err(std::io::Error::other("no"))
+    }
+}
+
+struct Out {
+    inner: Box<dyn Sink>,
+    data: Vec<u8>,
+    bad: Bad,
+}
+impl Write for Out {
+    fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+        if matches!(self.bad, Bad::Cuts | Bad::CutsAndStays) {
+            self.inner.write_all(&b[..b.len() / 2])?;
+            return Err(std::io::Error::other("connection reset"));
+        }
+        self.data.extend_from_slice(b);
+        Ok(b.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+impl Sink for Out {
+    fn finish(mut self: Box<Self>) -> R<()> {
+        let n = if self.bad == Bad::StoresHalf { self.data.len() / 2 } else { self.data.len() };
+        self.inner.write_all(&self.data[..n]).unwrap();
+        self.inner.finish()?;
+        if self.bad == Bad::CloseFails { Err(FsError::new("close failed")) } else { Ok(()) }
+    }
+}
+
+impl Vfs for Srv {
+    fn id(&self) -> String {
+        self.id.clone()
+    }
+    fn title(&self) -> String {
+        self.id.clone()
+    }
+    fn is_remote(&self) -> bool {
+        true
+    }
+    fn list(&self, dir: &str) -> R<Vec<FileEntry>> {
+        Ok(LocalVfs.list(&self.p(dir))?.into_iter().map(|e| self.e(&paths::join(dir, &e.name), e.clone())).collect())
+    }
+    fn stat(&self, path: &str) -> R<FileEntry> {
+        if self.is(Bad::NoAnswer, path) {
+            return Err(FsError::new("timed out"));
+        }
+        Ok(self.e(path, LocalVfs.stat(&self.p(path))?))
+    }
+    fn open_read(&self, path: &str) -> R<Box<dyn Source>> {
+        let inner = LocalVfs.open_read(&self.p(path))?;
+        if self.is(Bad::EndsEarly, path) {
+            let left = LocalVfs.stat(&self.p(path))?.size / 2;
+            return Ok(Box::new(Half { inner, left }));
+        }
+        Ok(inner)
+    }
+    fn open_write(&self, path: &str) -> R<Box<dyn Sink>> {
+        if let Some(f) = self.on_write.lock().unwrap().take() {
+            f();
+        }
+        let bad = self.bad.lock().unwrap().0;
+        let bad = if self.is(bad, path) { bad } else { Bad::No };
+        Ok(Box::new(Out { inner: LocalVfs.open_write(&self.p(path))?, data: vec![], bad }))
+    }
+    fn mkdir(&self, path: &str) -> R<()> {
+        LocalVfs.mkdir(&self.p(path))
+    }
+    fn delete(&self, path: &str, is_dir: bool) -> R<()> {
+        if self.is(Bad::CutsAndStays, path) {
+            return Err(FsError::new("connection reset"));
+        }
+        LocalVfs.delete(&self.p(path), is_dir)
+    }
+    fn rename(&self, from: &str, to: &str) -> R<()> {
+        LocalVfs.rename(&self.p(from), &self.p(to))?;
+        if self.is(Bad::RenameLost, from) { Err(FsError::new("connection reset")) } else { Ok(()) }
+    }
+    fn set_modified(&self, path: &str, ms: i64) -> R<()> {
+        LocalVfs.set_modified(&self.p(path), ms)
+    }
+    fn space(&self, _: &str) -> Option<Space> {
+        None
+    }
+}
+
+struct Box1 {
+    d: PathBuf,
+    srv: Arc<Srv>,
+}
+/// One test at a time: only the last few finished jobs stay listed, and "Try again" needs them.
+static ONE: Mutex<()> = Mutex::new(());
+impl Drop for Box1 {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.d);
+    }
+}
+impl Box1 {
+    /// "here" on this phone and "there" on the server.
+    fn new(name: &str) -> Box1 {
+        let d = std::env::temp_dir().join(format!("fc-move-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("here")).unwrap();
+        std::fs::create_dir_all(d.join("there")).unwrap();
+        let srv = Srv::new(name, d.join("there"));
+        Box1 { d, srv }
+    }
+    fn here(&self, p: &str) -> PathBuf {
+        self.d.join("here").join(p)
+    }
+    fn there(&self, p: &str) -> PathBuf {
+        self.d.join("there").join(p)
+    }
+    fn write(&self, p: &str, data: &[u8]) {
+        let f = self.d.join(p);
+        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+        std::fs::write(f, data).unwrap();
+    }
+    fn e(&self, p: &str) -> FileEntry {
+        LocalVfs.stat(&self.here(p).to_string_lossy()).unwrap()
+    }
+    fn server(&self) -> Location {
+        Location::new(self.srv.id.clone(), "/")
+    }
+    fn phone(&self) -> Location {
+        Location::local(self.d.join("here").to_string_lossy().to_string())
+    }
+}
+
+fn wait(t: Arc<Task>) -> TaskView {
+    for _ in 0..500 {
+        let v = t.view();
+        if v.state != State::Running {
+            return v;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    panic!("task didn't finish");
+}
+fn mv(items: Vec<FileEntry>, to: Location, c: Conflict) -> TaskView {
+    wait(paste(items, to, true, c))
+}
+/// "Try again", as the transfers list does it.
+fn again(v: &TaskView) -> TaskView {
+    let before: HashSet<u64> = tasks().iter().map(|t| t.id).collect();
+    assert!(v.can_retry, "{v:?}");
+    let title = v.title.clone();
+    retry(v.id);
+    let id = tasks().iter().find(|t| !before.contains(&t.id) && t.title == title).unwrap().id;
+    wait(find(id).unwrap())
+}
+
+#[test]
+fn a_short_store_keeps_the_original() {
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let b = Box1::new("short");
+    b.write("here/a.bin", &[7; 1000]);
+    b.srv.set(Bad::StoresHalf, "");
+    let v = mv(vec![b.e("a.bin")], b.server(), Conflict::KeepBoth);
+    assert!(b.here("a.bin").exists(), "original gone, server has {} of 1000: {v:?}", std::fs::metadata(b.there("a.bin")).unwrap().len());
+    assert_eq!(v.state, State::Failed);
+    // And when the server is well again, "Try again" finishes it.
+    b.srv.set(Bad::No, "");
+    let v = again(&v);
+    assert_eq!(v.state, State::Done, "{v:?}");
+    assert_eq!(std::fs::read(b.there("a.bin")).unwrap(), vec![7; 1000]);
+    assert!(!b.here("a.bin").exists());
+}
+
+#[test]
+fn a_cut_or_failed_close_keeps_the_original() {
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    for bad in [Bad::Cuts, Bad::CloseFails] {
+        let b = Box1::new("cut");
+        b.write("here/d/a.bin", &[7; 1000]);
+        b.write("here/d/b.bin", &[8; 1000]);
+        b.srv.set(bad, "b.bin");
+        let v = mv(vec![b.e("d")], b.server(), Conflict::KeepBoth);
+        assert_eq!(v.state, State::Failed, "{bad:?}");
+        assert!(b.here("d/a.bin").exists() && b.here("d/b.bin").exists(), "{bad:?}");
+    }
+}
+
+#[test]
+fn a_download_that_ends_early_keeps_the_original() {
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let b = Box1::new("early");
+    b.write("there/a.bin", &[7; 1000]);
+    b.srv.set(Bad::EndsEarly, "a.bin");
+    let e = b.srv.stat("/a.bin").unwrap();
+    let v = mv(vec![e], b.phone(), Conflict::KeepBoth);
+    assert!(b.there("a.bin").exists(), "only {} of 1000 left: {v:?}", std::fs::metadata(b.here("a.bin")).unwrap().len());
+    assert_eq!(v.state, State::Failed);
+}
+
+#[test]
+fn what_a_folder_move_skipped_or_missed_stays() {
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let b = Box1::new("skip");
+    b.write("here/d/a.txt", b"a");
+    b.write("here/other/x", b"x");
+    std::os::unix::fs::symlink(b.here("other"), b.here("d/link")).unwrap();
+    std::os::unix::fs::symlink("nowhere", b.here("d/broken")).unwrap();
+    let late = b.here("d/late.txt");
+    *b.srv.on_write.lock().unwrap() = Some(Box::new(move || std::fs::write(late, b"late").unwrap()));
+    let v = mv(vec![b.e("d")], b.server(), Conflict::KeepBoth);
+    assert!(b.there("d/a.txt").exists());
+    assert!(b.here("d/late.txt").exists(), "a file added meanwhile was deleted: {v:?}");
+    assert!(b.here("d/link").symlink_metadata().is_ok() && b.here("d/broken").symlink_metadata().is_ok(), "links deleted: {v:?}");
+    assert!(!b.here("d/a.txt").exists());
+    assert!(!v.warnings.is_empty());
+}
+
+#[test]
+fn a_file_changed_meanwhile_stays() {
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let b = Box1::new("changed");
+    b.write("here/a.txt", b"old");
+    let f = b.here("a.txt");
+    *b.srv.on_write.lock().unwrap() = Some(Box::new(move || std::fs::write(f, b"new and longer").unwrap()));
+    let v = mv(vec![b.e("a.txt")], b.server(), Conflict::KeepBoth);
+    assert!(b.here("a.txt").exists() || std::fs::read(b.there("a.txt")).unwrap() == b"new and longer", "{v:?}");
+}
+
+#[test]
+fn try_again_knows_its_own_files() {
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    for c in [Conflict::KeepBoth, Conflict::Skip] {
+        let b = Box1::new("again");
+        // On the server: another file, same name and size.
+        b.write("there/a.bin", &[1; 1000]);
+        b.write("here/z.bin", &[9; 1000]);
+        b.write("here/a.bin", &[7; 1000]);
+        b.srv.set(Bad::Cuts, "z.bin");
+        let v = mv(vec![b.e("z.bin"), b.e("a.bin")], b.server(), c);
+        assert_eq!(v.state, State::Failed);
+        b.srv.set(Bad::No, "");
+        let v = again(&v);
+        assert_eq!(std::fs::read(b.there("a.bin")).unwrap(), vec![1; 1000]);
+        let kept = b.here("a.bin").exists() || std::fs::read(b.there("a (1).bin")).is_ok_and(|d| d == vec![7; 1000]);
+        assert!(kept, "{c:?}: the original is gone and was never copied: {v:?}");
+        assert_eq!(std::fs::read(b.there("z.bin")).unwrap(), vec![9; 1000]);
+    }
+}
+
+#[test]
+fn try_again_leaves_a_file_that_came_meanwhile() {
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    for (inside, removed) in [(false, true), (false, false), (true, true), (true, false)] {
+        let b = Box1::new("meanwhile");
+        let name = if inside { "d/a.bin" } else { "a.bin" };
+        b.write(&format!("here/{name}"), &[7; 1000]);
+        b.srv.set(if removed { Bad::Cuts } else { Bad::CutsAndStays }, "a.bin");
+        let v = mv(vec![b.e(if inside { "d" } else { "a.bin" })], b.server(), Conflict::KeepBoth);
+        assert_eq!(v.state, State::Failed);
+        assert_eq!(b.there(name).exists(), !removed);
+        // Someone else puts another file there, with the same name and size.
+        b.srv.set(Bad::No, "");
+        b.write(&format!("there/{name}"), &[1; 1000]);
+        let v = again(&v);
+        assert_eq!(v.state, State::Done, "{v:?}");
+        assert_eq!(std::fs::read(b.there(name)).unwrap(), vec![1; 1000], "{inside} {removed}: replaced without asking");
+        assert_eq!(std::fs::read(b.there(&name.replace("a.bin", "a (1).bin"))).unwrap(), vec![7; 1000]);
+        assert!(!b.here(name).exists());
+    }
+    // And without anyone else, its own half file isn't in the way.
+    let b = Box1::new("half");
+    b.write("here/a.bin", &[7; 1000]);
+    b.srv.set(Bad::CutsAndStays, "a.bin");
+    let v = mv(vec![b.e("a.bin")], b.server(), Conflict::KeepBoth);
+    b.srv.set(Bad::No, "");
+    assert_eq!(again(&v).state, State::Done);
+    assert_eq!((std::fs::read(b.there("a.bin")).unwrap(), b.there("a (1).bin").exists()), (vec![7; 1000], false));
+}
+
+#[test]
+fn no_answer_is_not_a_no() {
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let b = Box1::new("noanswer");
+    b.write("there/a.txt", b"on the server");
+    b.write("here/a.txt", b"from the phone");
+    b.srv.set(Bad::NoAnswer, "a.txt");
+    let v = wait(paste(vec![b.e("a.txt")], b.server(), false, Conflict::KeepBoth));
+    assert_eq!(std::fs::read(b.there("a.txt")).unwrap(), b"on the server", "overwritten without asking: {v:?}");
+    assert_eq!(v.state, State::Failed);
+    assert!(b.here("a.txt").exists());
+}
+
+#[test]
+fn the_same_place_reached_two_ways() {
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    for replace in [true, false] {
+        for moving in [true, false] {
+            // A link to the folder on this phone.
+            let b = Box1::new("same");
+            b.write("here/real/a.txt", b"only copy");
+            std::os::unix::fs::symlink(b.here("real"), b.here("way")).unwrap();
+            let c = if replace { Conflict::Replace } else { Conflict::Skip };
+            let to = Location::local(b.here("way").to_string_lossy().to_string());
+            let v = wait(paste(vec![b.e("real/a.txt")], to, moving, c));
+            assert_eq!(std::fs::read(b.here("real/a.txt")).ok().as_deref(), Some(&b"only copy"[..]), "link, {c:?}, move {moving}: {v:?}");
+            // The same server saved twice.
+            let b = Box1::new("one");
+            let two = Srv::new("two", b.d.join("there"));
+            b.write("there/a.txt", b"only copy");
+            b.write("there/d/b.txt", b"only copy");
+            for p in ["/a.txt", "/d"] {
+                let v = wait(paste(vec![b.srv.stat(p).unwrap()], Location::new(two.id.clone(), "/"), moving, c));
+                assert_eq!(std::fs::read(b.there("a.txt")).ok().as_deref(), Some(&b"only copy"[..]), "server, {c:?}, move {moving}: {v:?}");
+                assert_eq!(std::fs::read(b.there("d/b.txt")).ok().as_deref(), Some(&b"only copy"[..]), "server folder, {c:?}, move {moving}: {v:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_replacement_that_fails_leaves_the_old_file() {
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let b = Box1::new("replace");
+    b.write("there/a.txt", b"old");
+    b.write("here/a.txt", &[5; 1000]);
+    b.srv.set(Bad::StoresHalf, "");
+    let v = wait(paste(vec![b.e("a.txt")], b.server(), false, Conflict::Replace));
+    assert_eq!(std::fs::read(b.there("a.txt")).ok().as_deref(), Some(&b"old"[..]), "{v:?}");
+    b.srv.set(Bad::No, "");
+    let v = again(&v);
+    assert_eq!(v.state, State::Done, "{v:?}");
+    assert_eq!(std::fs::read(b.there("a.txt")).unwrap(), vec![5; 1000]);
+    assert_eq!(std::fs::read_dir(b.there("")).unwrap().count(), 1, "nothing temporary left");
+}
+
+#[test]
+fn a_rename_whose_answer_got_lost() {
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let b = Box1::new("lost");
+    b.write("there/a.txt", b"data");
+    b.write("there/d/x", b"");
+    b.srv.set(Bad::RenameLost, "a.txt");
+    let v = mv(vec![b.srv.stat("/a.txt").unwrap()], Location::new(b.srv.id.clone(), "/d"), Conflict::KeepBoth);
+    assert_eq!(std::fs::read(b.there("d/a.txt")).unwrap(), b"data");
+    assert_eq!(v.state, State::Done, "{v:?}");
+}
+
+#[test]
+fn a_sync_never_puts_a_short_file_in_place() {
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let b = Box1::new("sync");
+    b.write("here/a.txt", &[5; 1000]);
+    b.write("there/a.txt", b"old");
+    LocalVfs.set_modified(&b.there("a.txt").to_string_lossy(), 1_000_000).unwrap();
+    b.srv.set(Bad::StoresHalf, "");
+    let v = wait(sync(b.phone(), b.server(), false, SyncPlan::default()));
+    assert_eq!(std::fs::read(b.there("a.txt")).ok().as_deref(), Some(&b"old"[..]), "{v:?}");
+    assert_eq!(v.state, State::Failed);
+}
+
+#[test]
+fn an_ordinary_move_is_complete() {
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let b = Box1::new("fine");
+    b.write("here/d/a.txt", b"a");
+    b.write("here/d/e/empty", b"");
+    std::fs::create_dir_all(b.here("d/hollow")).unwrap();
+    let v = mv(vec![b.e("d")], b.server(), Conflict::KeepBoth);
+    assert_eq!((v.state, v.warnings.len()), (State::Done, 0), "{v:?}");
+    assert!(!b.here("d").exists());
+    assert_eq!(std::fs::read(b.there("d/a.txt")).unwrap(), b"a");
+    assert!(b.there("d/e/empty").exists() && b.there("d/hollow").is_dir());
+    // Onto a folder that is there: Replace merges, and what else is in it stays.
+    b.write("here/d/a.txt", b"newer");
+    b.write("there/d/own", b"own");
+    let v = mv(vec![b.e("d")], b.server(), Conflict::Replace);
+    assert_eq!((v.state, v.warnings.len()), (State::Done, 0), "{v:?}");
+    assert_eq!(std::fs::read(b.there("d/a.txt")).unwrap(), b"newer");
+    assert_eq!(std::fs::read(b.there("d/own")).unwrap(), b"own");
+    assert!(!b.here("d").exists());
+}
+
+/// In and out of a vault that lies on a server.
+#[test]
+fn moves_with_a_vault_keep_the_original_when_the_server_fails() {
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let b = Box1::new("vault");
+    let data: Vec<u8> = (0..100_000u32).map(|i| (i % 251) as u8).collect();
+    crate::fs::crypto::create_vault(&*b.srv, "/v", "pass word", 1024).unwrap();
+    let id = crate::fs::crypto::id_for(&Location::new(b.srv.id.clone(), "/v"));
+    let vault = registry::vault(&id).unwrap();
+    vault.unlock("pass word").unwrap();
+    let root = Location::new(id.clone(), "/");
+    let whole = |p: &str| {
+        let mut out = vec![];
+        vault.open_read(p).unwrap().read_to_end(&mut out).unwrap();
+        out
+    };
+    for bad in [Bad::StoresHalf, Bad::Cuts, Bad::CloseFails] {
+        b.write("here/in.bin", &data);
+        b.srv.set(bad, ".c9r");
+        let v = mv(vec![b.e("in.bin")], root.clone(), Conflict::KeepBoth);
+        assert_eq!(v.state, State::Failed, "{bad:?} {v:?}");
+        assert!(std::fs::read(b.here("in.bin")).unwrap() == data, "{bad:?}");
+        b.srv.set(Bad::No, "");
+        let v = again(&v);
+        assert_eq!(v.state, State::Done, "{bad:?} {v:?}");
+        assert!(!b.here("in.bin").exists());
+        let names: Vec<String> = vault.list("/").unwrap().into_iter().map(|e| e.name).collect();
+        assert_eq!(names, ["in.bin"], "{bad:?}");
+        assert!(whole("/in.bin") == data);
+        // Out again: the server's file ends too early first.
+        b.srv.set(Bad::EndsEarly, ".c9r");
+        let v = mv(vec![vault.stat("/in.bin").unwrap()], b.phone(), Conflict::KeepBoth);
+        assert_eq!(v.state, State::Failed, "{v:?}");
+        b.srv.set(Bad::No, "");
+        assert!(whole("/in.bin") == data);
+        let v = again(&v);
+        assert_eq!(v.state, State::Done, "{v:?}");
+        assert!(std::fs::read(b.here("in.bin")).unwrap() == data);
+        assert!(vault.list("/").unwrap().is_empty());
+    }
+}
+
+#[test]
+fn another_letter_case_never_replaces_a_file() {
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let b = Box1::new("case");
+    b.write("here/a.txt", b"small");
+    b.write("here/A.txt", b"capital");
+    let (a, up) = (b.here("a.txt").to_string_lossy().to_string(), b.here("A.txt").to_string_lossy().to_string());
+    assert!(LocalVfs.rename(&a, &up).is_err());
+    assert_eq!((std::fs::read(&a).unwrap(), std::fs::read(&up).unwrap()), (b"small".to_vec(), b"capital".to_vec()));
+    std::fs::remove_file(&up).unwrap();
+    LocalVfs.rename(&a, &up).unwrap();
+    assert_eq!(std::fs::read(&up).unwrap(), b"small");
+}

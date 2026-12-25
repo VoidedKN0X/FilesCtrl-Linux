@@ -663,7 +663,7 @@ impl Vfs for NfsVfs {
     fn rename(&self, from: &str, to: &str) -> R<()> {
         self.check_write()?;
         let (a, b) = (self.path(from), self.path(to));
-        if a != b && !a.eq_ignore_ascii_case(&b) && self.exists(&b) {
+        if super::taken(self, &a, &b)? {
             return Err(FsError::exists(&b));
         }
         let (ca, cb) = (cstr(&a)?, cstr(&b)?);
@@ -708,6 +708,9 @@ impl Vfs for NfsVfs {
         let p = self.path(path);
         let Ok(c) = cstr(&p) else { return false };
         self.call(t("Reading"), Some(&p), true, |h| stat_call(h, &c, false)).is_ok()
+    }
+    fn identity(&self, path: &str) -> Option<String> {
+        self.uri(path).and_then(|u| super::place_of(&u))
     }
     fn uri(&self, path: &str) -> Option<String> {
         Some(self.server.url(path))

@@ -222,6 +222,14 @@ impl From<FsError> for std::io::Error {
 
 pub type R<T> = Result<T, FsError>;
 
+/// Where a server address points: without the user, the host in small letters.
+pub fn place_of(uri: &str) -> Option<String> {
+    let (scheme, rest) = uri.split_once("://")?;
+    let (host, path) = rest.split_once('/').unwrap_or((rest, ""));
+    let host = host.rsplit_once('@').map(|(_, h)| h).unwrap_or(host);
+    Some(format!("{}://{}/{}", scheme.to_lowercase(), host.to_lowercase(), path.trim_end_matches('/')))
+}
+
 /// Something to read from. Seeking may fail on streams that can't (then readers fall back to
 /// reading through).
 pub trait Source: Read + Seek + Send {}
@@ -278,6 +286,10 @@ pub trait Vfs: Send + Sync {
     fn space(&self, path: &str) -> Option<Space>;
     fn exists(&self, path: &str) -> bool {
         self.stat(path).is_ok()
+    }
+    /// The same text for the same file or folder, however it was reached; None when that can't be told.
+    fn identity(&self, _path: &str) -> Option<String> {
+        None
     }
     /// A path on this phone's file system for [path], when there is one (other apps open it).
     fn local_path(&self, _path: &str) -> Option<std::path::PathBuf> {
@@ -514,6 +526,31 @@ pub mod mime {
     }
 }
 
+/// Whether renaming [from] to [to] would replace something else. No answer is an error, never "free".
+/// With only the letter case changed, the folder's own list tells whether both names exist (a card
+/// that ignores case has just one).
+pub fn taken(v: &dyn Vfs, from: &str, to: &str) -> R<bool> {
+    if from == to {
+        return Ok(false);
+    }
+    match v.stat(to) {
+        // A broken link has no file behind it, but it's there.
+        Err(e) if e.is_not_found() => Ok(v.exists(to)),
+        Err(e) => Err(e),
+        Ok(_) if from.to_lowercase() == to.to_lowercase() => Ok(v.list(&paths::parent(to))?.iter().any(|e| e.name == paths::name(to))),
+        Ok(_) => Ok(true),
+    }
+}
+
+/// "Writing failed: …", once: the network files already say it themselves.
+fn stream_error(what: &str, e: &std::io::Error) -> FsError {
+    let text = e.to_string();
+    if text.starts_with(&f("{what} failed: {error}", &[("what", &what), ("error", &"")])) {
+        return FsError::new(text);
+    }
+    FsError::new(f("{what} failed: {error}", &[("what", &what), ("error", &crate::plain::cause(&text))]))
+}
+
 /// Copies [from] into [to] in 256 KiB steps, telling [progress] each step; false from [progress]
 /// stops the copy (cancelled).
 pub fn copy_stream(from: &mut dyn Read, to: &mut dyn Write, mut progress: impl FnMut(u64) -> bool) -> R<u64> {
@@ -524,9 +561,9 @@ pub fn copy_stream(from: &mut dyn Read, to: &mut dyn Write, mut progress: impl F
             Ok(0) => break,
             Ok(n) => n,
             Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
-            Err(e) => return Err(FsError::new(f("{what} failed: {error}", &[("what", &t("Reading")), ("error", &crate::plain::cause(&e.to_string()))]))),
+            Err(e) => return Err(stream_error(t("Reading"), &e)),
         };
-        to.write_all(&buf[..n]).map_err(|e| FsError::new(f("{what} failed: {error}", &[("what", &t("Writing")), ("error", &crate::plain::cause(&e.to_string()))])))?;
+        to.write_all(&buf[..n]).map_err(|e| stream_error(t("Writing"), &e))?;
         total += n as u64;
         if !progress(n as u64) {
             return Err(FsError::cancelled());
@@ -547,7 +584,8 @@ pub fn read_all(v: &dyn Vfs, path: &str, max: u64) -> R<Vec<u8>> {
 pub fn write_all(v: &dyn Vfs, path: &str, data: &[u8]) -> R<()> {
     let mut w = v.open_write(path)?;
     w.write_all(data).map_err(|e| FsError::from_io(e, t("Writing"), path))?;
-    w.finish()
+    w.finish()?;
+    crate::ops::check_stored(v, path, &paths::name(path), data.len() as u64)
 }
 
 #[cfg(test)]

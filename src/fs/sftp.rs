@@ -925,7 +925,7 @@ impl Vfs for SftpVfs {
     fn rename(&self, from: &str, to: &str) -> R<()> {
         self.check_write()?;
         let (a, b) = (self.vpath(from), self.vpath(to));
-        if a != b && !a.eq_ignore_ascii_case(&b) && self.exists(&b) {
+        if super::taken(self, &a, &b)? {
             return Err(FsError::exists(&b));
         }
         let rb = {
@@ -992,6 +992,9 @@ impl Vfs for SftpVfs {
         })
         .is_ok()
     }
+    fn identity(&self, path: &str) -> Option<String> {
+        self.uri(path).and_then(|u| super::place_of(&u))
+    }
     fn uri(&self, path: &str) -> Option<String> {
         Some(self.server.url(path))
     }
@@ -1016,6 +1019,101 @@ mod tests {
         assert_eq!(e.msg, "Listing failed: permission denied (b)");
         let s = NetServer { host: "h".into(), port: 2222, ..Default::default() };
         assert!(connect_error(&s, "Connection refused").msg.contains("Is SSH running?"));
+    }
+
+    /// A relay on 127.0.0.1 that cuts the connection once [limit] bytes went by (0: never).
+    fn relay(to: u16, limit: Arc<std::sync::atomic::AtomicU64>) -> u16 {
+        use std::net::{Shutdown, TcpListener, TcpStream};
+        use std::sync::atomic::{AtomicU64, Ordering};
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for a in l.incoming() {
+                let a = a.unwrap();
+                let b = TcpStream::connect(("127.0.0.1", to)).unwrap();
+                let seen = Arc::new(AtomicU64::new(0));
+                for (mut r, mut w) in [(a.try_clone().unwrap(), b.try_clone().unwrap()), (b, a)] {
+                    let (seen, limit) = (seen.clone(), limit.clone());
+                    std::thread::spawn(move || {
+                        let mut buf = [0u8; 16384];
+                        loop {
+                            let n = r.read(&mut buf).unwrap_or(0);
+                            let max = limit.load(Ordering::SeqCst);
+                            let cut = max > 0 && seen.fetch_add(n as u64, Ordering::SeqCst) + n as u64 > max;
+                            if n == 0 || cut || w.write_all(&buf[..n]).is_err() {
+                                let _ = (r.shutdown(Shutdown::Both), w.shutdown(Shutdown::Both));
+                                return;
+                            }
+                        }
+                    });
+                }
+            }
+        });
+        port
+    }
+
+    /// Moves to and from that sshd while the connection breaks halfway, and "Try again" after it.
+    #[test]
+    fn moves_that_break_halfway() {
+        use crate::fs::Location;
+        use crate::ops::{self, Conflict, State};
+        use std::sync::atomic::{AtomicU64, Ordering};
+        let Ok(spec) = std::env::var("FILESCTRL_TEST_SFTP") else { return };
+        let parts: Vec<&str> = spec.split('|').collect();
+        let limit = Arc::new(AtomicU64::new(0));
+        let port = relay(parts[0].parse().unwrap(), limit.clone());
+        let dir = format!("{}.cut", parts[2]);
+        std::fs::create_dir_all(format!("{dir}/there")).unwrap();
+        std::fs::create_dir_all(format!("{dir}/here/d")).unwrap();
+        let user = gtk::glib::user_name().to_string_lossy().to_string();
+        let mut s = NetServer { id: "sftpcut".into(), type_: Proto::Sftp, host: "127.0.0.1".into(), port, username: user, private_key: std::fs::read_to_string(parts[1]).unwrap(), path: format!("{dir}/there"), timeout_sec: 5, ..Default::default() };
+        let ErrKind::Untrusted(u) = SftpVfs::new(s.clone()).list("/").unwrap_err().kind else { panic!() };
+        s.host_key = u.fingerprint;
+        let v = Arc::new(SftpVfs::new(s));
+        super::super::registry::put("sftpcut", v.clone());
+        let done = |before: Vec<u64>| loop {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            let t = ops::tasks().into_iter().find(|t| !before.contains(&t.id)).unwrap();
+            if t.state != State::Running {
+                return t;
+            }
+        };
+        let ids = || ops::tasks().iter().map(|t| t.id).collect::<Vec<_>>();
+        let data: Vec<u8> = (0..3_000_000u32).map(|i| (i * 7 % 251) as u8).collect();
+        let (first, second) = (format!("{dir}/here/d/1.bin"), format!("{dir}/here/d/2.bin"));
+        std::fs::write(&first, &data[..500_000]).unwrap();
+        std::fs::write(&second, &data).unwrap();
+        // Up: the second file breaks, nothing leaves the phone.
+        limit.store(1_500_000, Ordering::SeqCst);
+        let b = ids();
+        ops::paste(vec![super::super::local::LocalVfs.stat(&format!("{dir}/here/d")).unwrap()], Location::new("net:sftpcut", "/"), true, Conflict::KeepBoth);
+        let t = done(b);
+        println!("up, cut: {:?} {:?}", t.state, t.error);
+        assert_eq!(t.state, State::Failed);
+        assert_eq!((std::fs::read(&first).unwrap().len(), std::fs::read(&second).unwrap() == data), (500_000, true));
+        // Try again, now the line holds.
+        limit.store(0, Ordering::SeqCst);
+        let b = ids();
+        ops::retry(t.id);
+        let t = done(b);
+        assert_eq!(t.state, State::Done, "{t:?}");
+        assert!(!std::path::Path::new(&format!("{dir}/here/d")).exists());
+        assert!(std::fs::read(format!("{dir}/there/d/2.bin")).unwrap() == data);
+        // Down: breaks, and nothing leaves the server.
+        limit.store(1_500_000, Ordering::SeqCst);
+        v.close();
+        let e = v.stat("/d").unwrap();
+        let b = ids();
+        ops::paste(vec![e], Location::local(format!("{dir}/here")), true, Conflict::KeepBoth);
+        let t = done(b);
+        println!("down, cut: {:?} {:?}", t.state, t.error);
+        assert_eq!(t.state, State::Failed);
+        assert!(std::fs::read(format!("{dir}/there/d/2.bin")).unwrap() == data);
+        limit.store(0, Ordering::SeqCst);
+        let b = ids();
+        ops::retry(t.id);
+        assert_eq!(done(b).state, State::Done);
+        assert!(std::fs::read(&second).unwrap() == data && !std::path::Path::new(&format!("{dir}/there/d")).exists());
     }
 
     /// Against a throwaway sshd on this PC (scripts/test-sftp.sh sets FILESCTRL_TEST_SFTP to

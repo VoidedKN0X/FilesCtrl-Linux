@@ -64,6 +64,66 @@ pub fn open(w: &Window, name: &str) {
             }
         }
         "picker" => crate::ui::picker::pick_folder(w, "Test", "OK", None, true, std::rc::Rc::new(|_l: Location| {})),
+        // jobs:<file> — copies and moves one after the other, each line "mv|cp from>>to keep|replace|skip",
+        // "again" (Try again) or "mode x" (written to <file>.mode, for the stand-in server).
+        "jobs" => {
+            let file = arg.to_string();
+            std::thread::spawn(move || {
+                let put = |id: &str, type_, port, path: &str| {
+                    let s = crate::data::servers::NetServer { id: id.into(), type_, host: "127.0.0.1".into(), port, path: path.into(), username: "alice".into(), password: "example-pw".into(), http_accepted_host: "127.0.0.1".into(), timeout_sec: 8, ..Default::default() };
+                    crate::fs::registry::put(id, std::sync::Arc::new(crate::fs::gio_vfs::GioVfs::server(s)));
+                };
+                put("tdav", crate::data::servers::Proto::WebDav, 28410, "dav");
+                put("tdav2", crate::data::servers::Proto::WebDav, 28410, "dav/two");
+                let mut last = None;
+                for l in std::fs::read_to_string(&file).unwrap_or_default().lines() {
+                    let w: Vec<&str> = l.split_whitespace().collect();
+                    let before: Vec<u64> = crate::ops::tasks().iter().map(|t| t.id).collect();
+                    match w.as_slice() {
+                        ["mode", m] => {
+                            let _ = std::fs::write(format!("{file}.mode"), m);
+                            continue;
+                        }
+                        // Someone else puts another file of the same name and size there.
+                        ["other"] => {
+                            let b = file.rsplit_once('/').map(|x| x.0).unwrap_or(".");
+                            eprintln!("TEST other file: {:?}", std::fs::copy(format!("{b}/box/here/z/same.bin"), format!("{b}/box/dav/same.bin")));
+                            continue;
+                        }
+                        ["again"] => crate::ops::retry(last.unwrap_or(0)),
+                        [what, places, how] => {
+                            let Some((a, b)) = places.split_once(">>") else { continue };
+                            let (Some(a), Some(b)) = (Location::from_key(a), Location::from_key(b)) else { continue };
+                            let e = match crate::fs::registry::get(&a.vfs).and_then(|v| v.stat(&a.path)) {
+                                Ok(e) => e,
+                                Err(e) => {
+                                    eprintln!("TEST {l}: no source: {e}");
+                                    continue;
+                                }
+                            };
+                            let c = match *how {
+                                "replace" => crate::ops::Conflict::Replace,
+                                "skip" => crate::ops::Conflict::Skip,
+                                _ => crate::ops::Conflict::KeepBoth,
+                            };
+                            crate::ops::paste(vec![e], b, *what == "mv", c);
+                        }
+                        _ => continue,
+                    }
+                    let started = std::time::Instant::now();
+                    loop {
+                        std::thread::sleep(std::time::Duration::from_millis(100));
+                        let Some(v) = crate::ops::tasks().into_iter().find(|t| !before.contains(&t.id)) else { break };
+                        if v.state != crate::ops::State::Running {
+                            eprintln!("TEST {:.1} s {l}: {:?} {} {:?}", started.elapsed().as_secs_f32(), v.state, v.error.unwrap_or_default(), v.warnings);
+                            last = Some(v.id);
+                            break;
+                        }
+                    }
+                }
+                eprintln!("TEST jobs done");
+            });
+        }
         "places" => w.select_tab("places"),
         "setlock" => {
             let (w2, pin) = (w.clone(), arg.to_string());

@@ -2194,13 +2194,13 @@ impl Browser {
             .await;
             let Some(b) = w.upgrade() else { return };
             if clashes.is_empty() {
-                crate::ops::paste(items, dest, mv, crate::ops::Conflict::KeepBoth, false);
+                crate::ops::paste(items, dest, mv, crate::ops::Conflict::KeepBoth);
                 if from_clipboard {
                     set_clipboard(vec![], false);
                 }
             } else {
                 dialogs::conflicts(&b.win, &clashes, Rc::new(move |choice| {
-                    crate::ops::paste(items.clone(), dest.clone(), mv, choice, false);
+                    crate::ops::paste(items.clone(), dest.clone(), mv, choice);
                     if from_clipboard {
                         set_clipboard(vec![], false);
                     }

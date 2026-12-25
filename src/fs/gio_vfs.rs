@@ -243,7 +243,9 @@ impl GioVfs {
         match op(&file) {
             Ok(v) => Ok(v),
             Err(e) if e.matches(gio::IOErrorEnum::NotMounted) => {
-                self.mount_for(&file)?;
+                // gvfs opens a WebDAV server only by a folder that exists, not by a file in it.
+                let dav = self.server.as_ref().is_some_and(|s| s.type_ == Proto::WebDav);
+                self.mount_for(&if dav { self.file("/") } else { file.clone() })?;
                 op(&file).map_err(|e| self.err(e, what, path))
             }
             Err(e) => Err(self.err(e, what, path)),
@@ -429,7 +431,7 @@ impl Vfs for GioVfs {
     }
     fn rename(&self, from: &str, to: &str) -> R<()> {
         self.check_write()?;
-        if self.exists(to) && !from.eq_ignore_ascii_case(to) {
+        if super::taken(self, from, to)? {
             return Err(FsError::exists(to));
         }
         let dest = self.file(to);
@@ -437,7 +439,7 @@ impl Vfs for GioVfs {
             let name = paths::name(to);
             return self.run(from, t("Renaming"), |f| f.set_display_name(&name, gio::Cancellable::NONE)).map(|_| ());
         }
-        self.run(from, t("Renaming"), |f| f.move_(&dest, gio::FileCopyFlags::NOFOLLOW_SYMLINKS, gio::Cancellable::NONE, None))
+        self.run(from, t("Renaming"), |f| f.move_(&dest, gio::FileCopyFlags::NOFOLLOW_SYMLINKS | gio::FileCopyFlags::NO_FALLBACK_FOR_MOVE, gio::Cancellable::NONE, None))
     }
     fn set_modified(&self, path: &str, ms: i64) -> R<()> {
         if self.read_only() {
@@ -461,6 +463,9 @@ impl Vfs for GioVfs {
     fn local_path(&self, path: &str) -> Option<std::path::PathBuf> {
         // gvfs' FUSE folder, when it runs.
         self.file(path).path()
+    }
+    fn identity(&self, path: &str) -> Option<String> {
+        self.uri(path).and_then(|u| super::place_of(&u))
     }
     fn uri(&self, path: &str) -> Option<String> {
         Some(self.file(path).uri().to_string())

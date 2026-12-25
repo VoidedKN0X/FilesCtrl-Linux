@@ -7,7 +7,7 @@
 pub mod checksums;
 pub mod plan;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::io::Read;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -291,18 +291,94 @@ fn measure(v: &dyn Vfs, e: &FileEntry, t: &Task) -> R<(u64, u64)> {
     Ok((bytes, files))
 }
 
-/// For a retry: [target] already holds [e] (a folder onto a folder, or a file of the same size).
-fn already_there(e: &FileEntry, dst: &dyn Vfs, target: &str) -> bool {
-    match dst.stat(target) {
-        Ok(there) => {
-            if e.is_dir && !e.is_link {
-                there.is_dir
-            } else {
-                !there.is_dir && there.size == e.size
-            }
-        }
-        Err(_) => false,
+/// What a copy or move has done so far. "Try again" goes on from here, and trusts nothing at the
+/// destination that isn't in it: a file with the right name and size may be another one.
+#[derive(Default)]
+struct Job {
+    /// Where each item goes, and whether it takes the place of what is there.
+    placed: HashMap<String, (String, bool)>,
+    /// Folders this job itself made at the destination.
+    ours: HashSet<String>,
+    /// Half files a failed copy couldn't remove, with their size and time as it left them.
+    left: HashMap<String, (u64, i64)>,
+    /// Source files that arrived whole.
+    copied: HashMap<String, Copied>,
+    /// Items that are gone from the source because they were moved.
+    moved: HashSet<String>,
+}
+
+#[derive(Clone)]
+struct Copied {
+    target: String,
+    /// The source just before it was copied.
+    size: u64,
+    modified: i64,
+    /// The bytes that were read, written and stored.
+    bytes: u64,
+}
+
+type JobRef = Arc<Mutex<Job>>;
+
+fn key(e: &FileEntry) -> String {
+    e.location().key()
+}
+
+/// What is at [path], or None when the file system says there is nothing. No answer is an error,
+/// never a "no".
+fn lookup(v: &dyn Vfs, path: &str) -> R<Option<FileEntry>> {
+    match v.stat(path) {
+        Ok(e) => Ok(Some(e)),
+        Err(e) if e.is_not_found() => Ok(None),
+        Err(e) => Err(e),
     }
+}
+
+/// A name in [dir] that nothing has yet; an error when that can't be told.
+fn free_name(v: &dyn Vfs, dir: &str, name: &str) -> R<String> {
+    let mut failed = None;
+    let cell = std::cell::RefCell::new(&mut failed);
+    let n = paths::unique(dir, name, |p| match lookup(v, p) {
+        Ok(x) => x.is_some(),
+        Err(e) => {
+            **cell.borrow_mut() = Some(e);
+            false
+        }
+    });
+    match failed {
+        Some(e) => Err(e),
+        None => Ok(n),
+    }
+}
+
+/// Both paths are the same file or folder, also when reached two ways (a link to a folder, one
+/// server saved twice).
+fn same_place(a: &dyn Vfs, ap: &str, b: &dyn Vfs, bp: &str) -> bool {
+    (a.id() == b.id() && ap == bp) || a.identity(ap).is_some_and(|x| b.identity(bp) == Some(x))
+}
+
+fn same_place_error(name: &str) -> String {
+    f("{name} is already there: it's the same place, reached another way", &[("name", &name)])
+}
+
+/// The file at [target] must hold exactly [n] bytes. Some servers need a moment before they say so.
+pub fn check_stored(dst: &dyn Vfs, target: &str, name: &str, n: u64) -> R<()> {
+    let mut last = Err(FsError::not_found(target));
+    for wait in [0, 300, 1000] {
+        std::thread::sleep(std::time::Duration::from_millis(wait));
+        last = dst.stat(target).map(|e| e.size);
+        if last.as_ref().is_ok_and(|s| *s == n) {
+            return Ok(());
+        }
+    }
+    let mut stored = last?;
+    if stored == 0 {
+        // This server may not tell sizes at all: count what it gives back.
+        stored = fs::copy_stream(&mut dst.open_read(target)?, &mut std::io::sink(), |_| true)?;
+        if stored == n {
+            return Ok(());
+        }
+    }
+    Err(FsError::new(f("{name} didn't arrive whole: {stored} of {size} bytes. The original is untouched.", &[("name", &name), ("stored", &stored), ("size", &n)])))
 }
 
 /// Refuses to write [target] unless it's inside [dir]; on this phone also by the real path, so a
@@ -325,34 +401,123 @@ fn check_inside(dst: &dyn Vfs, target: &str, dir: &str, allow_root: bool) -> R<(
     Ok(())
 }
 
-/// Streams [input] into [target] with progress; a half-written target this created is removed.
-fn copy_into(input: &mut dyn Read, dst: &dyn Vfs, target: &str, t: &Task) -> R<()> {
+/// Removes what a failed copy left. The connection may only just have come back: asked twice.
+fn remove_half(dst: &dyn Vfs, target: &str) {
+    if dst.delete(target, false).is_err_and(|e| !e.is_not_found()) {
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        let _ = dst.delete(target, false);
+    }
+}
+
+/// Streams [input] into [target] with progress and makes sure all of it was stored; a half-written
+/// target is removed. Returns the number of bytes.
+fn copy_into(input: &mut dyn Read, dst: &dyn Vfs, target: &str, name: &str, t: &Task) -> R<u64> {
     let mut out = dst.open_write(target)?;
     let r = fs::copy_stream(input, &mut out, |n| {
         t.add_bytes(n);
         t.check().is_ok()
     });
-    let r = r.and_then(|_| out.finish());
+    let r = r.and_then(|n| out.finish().map(|_| n)).and_then(|n| check_stored(dst, target, name, n).map(|_| n));
     if r.is_err() {
-        let _ = dst.delete(target, false);
+        remove_half(dst, target);
     }
-    r.map(|_| ())
+    r
 }
 
-fn copy_file(src: &dyn Vfs, e: &FileEntry, dst: &dyn Vfs, target: &str, t: &Task) -> R<()> {
+fn copy_file(src: &dyn Vfs, e: &FileEntry, dst: &dyn Vfs, target: &str, t: &Task) -> R<u64> {
     t.detail(e.name.clone());
     let mut input = src.open_read(&e.path)?;
-    copy_into(&mut input, dst, target, t)?;
+    let n = copy_into(&mut input, dst, target, &e.name, t)?;
+    if n < e.size {
+        // A connection that ends halfway can look like the end of the file.
+        let size = src.stat(&e.path).map(|s| s.size).unwrap_or(e.size);
+        if n < size {
+            remove_half(dst, target);
+            return Err(FsError::new(f("{name} couldn't be read to the end: {read} of {size} bytes. The original is untouched.", &[("name", &e.name), ("read", &n), ("size", &size)])));
+        }
+    }
     if e.modified > 0 {
         let _ = dst.set_modified(target, e.modified);
     }
     if src.can_chmod() && dst.can_chmod() && e.mode & 0o777 != 0 {
         let _ = dst.chmod(target, e.mode & 0o777);
     }
-    Ok(())
+    Ok(n)
 }
 
-fn copy_tree(src: &dyn Vfs, e: &FileEntry, dst: &dyn Vfs, target: &str, t: &Task, resume: bool) -> R<()> {
+/// Puts [tmp] in the place of [old]: the old one goes only now that the new one is complete. Returns
+/// whether [source] is still there afterwards; when it isn't, it was the old one itself.
+fn swap_in(src: &dyn Vfs, source: &str, dst: &dyn Vfs, tmp: &str, old: &FileEntry, name: &str) -> R<bool> {
+    if let Err(e) = delete_tree(dst, old, None) {
+        if let Ok(x) = dst.stat(tmp) {
+            let _ = delete_tree(dst, &x, None);
+        }
+        return Err(e);
+    }
+    let left = lookup(src, source);
+    dst.rename(tmp, &old.path).map_err(|_| FsError::new(f("The new {name} couldn't be put in place; it's kept as {temporary}", &[("name", &name), ("temporary", &paths::name(tmp))])))?;
+    Ok(left?.is_some())
+}
+
+fn temporary(dst: &dyn Vfs, target: &str, t: &Task) -> R<String> {
+    let dir = paths::parent(target);
+    Ok(paths::join(&dir, &free_name(dst, &dir, &format!(".filesctrl-part-{}", t.id))?))
+}
+
+/// Copies one file to [target]. What is there already is only replaced with [replace], and only once
+/// the new file is complete; without it, a file that isn't this job's own half one stays and the new
+/// one gets another name. True when the original may go in a move.
+fn put_file(src: &dyn Vfs, e: &FileEntry, dst: &dyn Vfs, target: &str, t: &Task, job: &JobRef, replace: bool) -> R<bool> {
+    let there = lookup(dst, target)?;
+    let ours = there.as_ref().is_some_and(|x| job.lock().unwrap().left.get(target) == Some(&(x.size, x.modified)));
+    let mut target = target.to_string();
+    let bytes = match there {
+        Some(x) if x.is_dir => return Err(FsError::exists(&target)),
+        Some(x) if !ours && replace => {
+            if same_place(src, &e.path, dst, &target) {
+                t.warn(same_place_error(&e.name));
+                return Ok(false);
+            }
+            let tmp = temporary(dst, &target, t)?;
+            let n = copy_file(src, e, dst, &tmp, t)?;
+            let left = swap_in(src, &e.path, dst, &tmp, &x, &e.name)?;
+            let _ = dst.set_modified(&target, e.modified);
+            if !left {
+                return Ok(false);
+            }
+            n
+        }
+        there => {
+            if there.is_some() && !ours {
+                let dir = paths::parent(&target);
+                target = paths::join(&dir, &free_name(dst, &dir, &e.name)?);
+            }
+            let r = copy_file(src, e, dst, &target, t);
+            let half = if r.is_err() { lookup(dst, &target).ok().flatten() } else { None };
+            let mut j = job.lock().unwrap();
+            match half {
+                Some(x) => j.left.insert(target.clone(), (x.size, x.modified)),
+                None => j.left.remove(&target),
+            };
+            r?
+        }
+    };
+    job.lock().unwrap().copied.insert(key(e), Copied { target, size: e.size, modified: e.modified, bytes });
+    Ok(true)
+}
+
+/// This job copied [e] before, and both files are still as they were then.
+fn copied_before(src: &dyn Vfs, e: &FileEntry, dst: &dyn Vfs, job: &JobRef) -> R<bool> {
+    let Some(c) = job.lock().unwrap().copied.get(&key(e)).cloned() else { return Ok(false) };
+    if !lookup(dst, &c.target)?.is_some_and(|x| !x.is_dir && x.size == c.bytes) {
+        return Ok(false);
+    }
+    Ok(lookup(src, &e.path)?.is_some_and(|x| x.size == c.size && x.modified == c.modified))
+}
+
+/// Copies [e] to [target]. [arrived] gets what is safely there, folders after what is in them.
+#[allow(clippy::too_many_arguments)]
+fn copy_tree(src: &dyn Vfs, e: &FileEntry, dst: &dyn Vfs, target: &str, t: &Task, job: &JobRef, replace: bool, arrived: &mut Vec<FileEntry>) -> R<()> {
     t.check()?;
     if e.is_link && e.is_dir {
         // Following folder links could loop or copy a whole other tree.
@@ -361,8 +526,13 @@ fn copy_tree(src: &dyn Vfs, e: &FileEntry, dst: &dyn Vfs, target: &str, t: &Task
         return Ok(());
     }
     if e.is_dir {
-        if !dst.exists(target) {
-            dst.mkdir(target)?;
+        match lookup(dst, target)? {
+            None => {
+                dst.mkdir(target)?;
+                job.lock().unwrap().ours.insert(target.to_string());
+            }
+            Some(x) if x.is_dir => {}
+            Some(_) => return Err(FsError::exists(target)),
         }
         t.file_done();
         for c in src.list(&e.path)? {
@@ -372,23 +542,63 @@ fn copy_tree(src: &dyn Vfs, e: &FileEntry, dst: &dyn Vfs, target: &str, t: &Task
             }
             let ct = paths::join(target, &c.name);
             check_inside(dst, &ct, target, false)?;
-            copy_tree(src, &c, dst, &ct, t, resume)?;
+            copy_tree(src, &c, dst, &ct, t, job, replace, arrived)?;
         }
         if e.modified > 0 {
             let _ = dst.set_modified(target, e.modified);
         }
+        arrived.push(e.clone());
         return Ok(());
     }
-    if resume && already_there(e, dst, target) {
+    if copied_before(src, e, dst, job)? {
         t.add_bytes(e.size);
-        t.file_done();
-        return Ok(());
-    }
-    match copy_file(src, e, dst, target, t) {
-        Err(err) if err.is_not_found() && e.is_link => t.warn(f("Skipped broken link {name}", &[("name", &e.name)])),
-        r => r?,
+        arrived.push(e.clone());
+    } else {
+        match put_file(src, e, dst, target, t, job, replace) {
+            Err(err) if err.is_not_found() && e.is_link => t.warn(f("Skipped broken link {name}", &[("name", &e.name)])),
+            r => {
+                if r? {
+                    arrived.push(e.clone());
+                }
+            }
+        }
     }
     t.file_done();
+    Ok(())
+}
+
+fn stayed(t: &Task, name: &str) {
+    t.warn(f("{name} stayed where it was: it isn't in the copy, or it changed meanwhile", &[("name", &name)]));
+}
+
+/// The second half of a move: takes away what [arrived], piece by piece. A file that changed since it
+/// was copied stays, and so does a folder that still has something in it.
+fn remove_moved(v: &dyn Vfs, root: &FileEntry, arrived: &[FileEntry], t: &Task, job: &JobRef) -> R<()> {
+    let top = paths::parent(&root.path);
+    let shown = |p: &str| p.strip_prefix(&top).unwrap_or(p).trim_start_matches('/').to_string();
+    if !root.is_dir && arrived.is_empty() {
+        stayed(t, &root.name);
+    }
+    for e in arrived {
+        t.check()?;
+        if e.is_dir {
+            let left = v.list(&e.path)?;
+            if left.is_empty() {
+                v.delete(&e.path, true)?;
+            }
+            for x in left.iter().filter(|x| !x.is_dir || x.is_link) {
+                stayed(t, &shown(&x.path));
+            }
+            continue;
+        }
+        let Some(now) = lookup(v, &e.path)? else { continue };
+        let c = job.lock().unwrap().copied.get(&key(e)).cloned();
+        if c.is_some_and(|c| c.size == now.size && c.modified == now.modified && c.bytes == now.size) {
+            v.delete(&e.path, false)?;
+        } else if !root.is_dir {
+            stayed(t, &e.name);
+        }
+    }
     Ok(())
 }
 
@@ -409,9 +619,26 @@ fn uses_of(items: &[FileEntry], more: &[&str]) -> HashSet<String> {
     items.iter().map(|e| e.vfs.clone()).chain(more.iter().map(|s| s.to_string())).collect()
 }
 
-/// Copies or moves [items] into [dest]. With [resume] (a retry) what already arrived is left as it
-/// is and an item a move already took away is left out.
-pub fn paste(items: Vec<FileEntry>, dest: Location, mv: bool, conflict: Conflict, resume: bool) -> Arc<Task> {
+/// Copies or moves [items] into [dest].
+pub fn paste(items: Vec<FileEntry>, dest: Location, mv: bool, conflict: Conflict) -> Arc<Task> {
+    paste_job(items, dest, mv, conflict, JobRef::default())
+}
+
+/// One rename within a file system. The answer can get lost after the server did it, so on an error
+/// it looks where the item is. False: it wasn't moved.
+fn move_within(v: &dyn Vfs, from: &str, to: &str) -> R<bool> {
+    if v.rename(from, to).is_ok() {
+        return Ok(true);
+    }
+    match lookup(v, from)? {
+        Some(_) => Ok(false),
+        None if lookup(v, to)?.is_some() => Ok(true),
+        None => Err(FsError::not_found(from)),
+    }
+}
+
+/// [job]: what an earlier try did.
+fn paste_job(items: Vec<FileEntry>, dest: Location, mv: bool, conflict: Conflict, job: JobRef) -> Arc<Task> {
     let n = items.len() as i64;
     let title = if mv { plural(n, "Moving {n} item", "Moving {n} items", &[]) } else { plural(n, "Copying {n} item", "Copying {n} items", &[]) };
     let mut touched = vec![dest.clone()];
@@ -419,17 +646,30 @@ pub fn paste(items: Vec<FileEntry>, dest: Location, mv: bool, conflict: Conflict
         touched.extend(items.iter().map(|e| e.parent_location()));
     }
     let uses = uses_of(&items, &[&dest.vfs]);
-    let (i2, d2) = (items.clone(), dest.clone());
-    let retry: Retry = Arc::new(move || paste(i2.clone(), d2.clone(), mv, conflict, true));
+    let (i2, d2, j2) = (items.clone(), dest.clone(), job.clone());
+    let retry: Retry = Arc::new(move || paste_job(i2.clone(), d2.clone(), mv, conflict, j2.clone()));
     launch(title, touched, uses, true, Some(retry), move |t| {
         let dst = registry::get(&dest.vfs)?;
         for src in &items {
-            if src.is_dir && src.vfs == dest.vfs && paths::is_within(&dest.path, &src.path) {
+            let within = src.is_dir && {
+                let sv = registry::get(&src.vfs)?;
+                let mut p = dest.path.clone();
+                loop {
+                    if same_place(&*sv, &src.path, &*dst, &p) {
+                        break true;
+                    }
+                    if p == "/" {
+                        break false;
+                    }
+                    p = paths::parent(&p);
+                }
+            };
+            if within {
                 return Err(FsError::new(if mv { f("Can't move {name} into itself", &[("name", &src.name)]) } else { f("Can't copy {name} into itself", &[("name", &src.name)]) }));
             }
         }
         t.detail(t_("Counting files…"));
-        let todo: Vec<&FileEntry> = if resume && mv { items.iter().filter(|e| registry::get(&e.vfs).map(|v| v.exists(&e.path)).unwrap_or(true)).collect() } else { items.iter().collect() };
+        let todo: Vec<&FileEntry> = items.iter().filter(|e| !job.lock().unwrap().moved.contains(&key(e))).collect();
         for src in &todo {
             t.check()?;
             if mv && src.vfs == dest.vfs {
@@ -443,8 +683,11 @@ pub fn paste(items: Vec<FileEntry>, dest: Location, mv: bool, conflict: Conflict
         for src in todo {
             t.check()?;
             let sv = registry::get(&src.vfs)?;
-            let mut name = src.name.clone();
-            if !paths::is_safe_name(&name) {
+            let moved = || {
+                job.lock().unwrap().moved.insert(key(src));
+                t.file_done();
+            };
+            if !paths::is_safe_name(&src.name) {
                 t.warn(f("Skipped unsafe name {name}", &[("name", &src.name)]));
                 t.file_done();
                 continue;
@@ -454,66 +697,100 @@ pub fn paste(items: Vec<FileEntry>, dest: Location, mv: bool, conflict: Conflict
                 t.file_done();
                 continue;
             }
-            let mut target = paths::join(&dest.path, &name);
+            let mut target = paths::join(&dest.path, &src.name);
             if src.vfs == dest.vfs && target != src.path && paths::is_within(&src.path, &target) {
                 t.warn(f("Skipped {name}: it's inside the item it would replace", &[("name", &src.name)]));
                 t.file_done();
                 continue;
             }
-            if resume && !same_folder && dst.exists(&target) && already_there(src, &*dst, &target) {
-                if !src.is_dir {
-                    t.add_bytes(src.size);
-                    t.file_done();
-                    if mv {
-                        delete_tree(&*sv, src, None)?;
-                    }
-                    continue;
+            let mut replace = false;
+            // What has to make way as a whole (not a folder that gets merged).
+            let mut old: Option<FileEntry> = None;
+            let before = job.lock().unwrap().placed.get(&key(src)).cloned();
+            if let Some(p) = before {
+                (target, replace) = p;
+                if replace {
+                    old = lookup(&*dst, &target)?.filter(|x| !(x.is_dir && src.is_dir) && !job.lock().unwrap().ours.contains(&target));
                 }
-                copy_tree(&*sv, src, &*dst, &target, t, true)?;
-                if mv {
-                    delete_tree(&*sv, src, None)?;
-                }
-                continue;
-            }
-            if dst.exists(&target) {
-                let policy = if same_folder { Conflict::KeepBoth } else { conflict };
-                match policy {
-                    Conflict::Skip => {
-                        t.warn(f("Skipped {name}", &[("name", &src.name)]));
+            } else {
+                if let Some(existing) = lookup(&*dst, &target)? {
+                    let policy = if same_folder { Conflict::KeepBoth } else { conflict };
+                    if !same_folder && (mv || policy == Conflict::Replace) && same_place(&*sv, &src.path, &*dst, &target) {
+                        t.warn(same_place_error(&src.name));
                         t.file_done();
                         continue;
                     }
-                    Conflict::KeepBoth => {
-                        name = paths::unique(&dest.path, &name, |p| dst.exists(p));
-                        target = paths::join(&dest.path, &name);
-                    }
-                    Conflict::Replace => {
-                        let existing = dst.stat(&target)?;
-                        if !(existing.is_dir && src.is_dir) {
-                            delete_tree(&*dst, &existing, None)?;
+                    match policy {
+                        Conflict::Skip => {
+                            t.warn(f("Skipped {name}", &[("name", &src.name)]));
+                            t.file_done();
+                            continue;
+                        }
+                        Conflict::KeepBoth => target = paths::join(&dest.path, &free_name(&*dst, &dest.path, &src.name)?),
+                        Conflict::Replace => {
+                            replace = true;
+                            if !(existing.is_dir && src.is_dir) {
+                                old = Some(existing);
+                            }
                         }
                     }
                 }
-            }
-            if mv && src.vfs == dest.vfs && !dst.exists(&target) {
-                t.detail(src.name.clone());
-                match dst.rename(&src.path, &target) {
-                    Ok(()) => {
-                        t.file_done();
-                        continue;
-                    }
-                    Err(_) => {
-                        // Another volume: copy, then delete.
-                        let (b, f) = measure(&*sv, src, t)?;
-                        t.bytes_total.fetch_add(b, Ordering::Relaxed);
-                        t.files_total.fetch_add(f.saturating_sub(1), Ordering::Relaxed);
-                    }
-                }
+                job.lock().unwrap().placed.insert(key(src), (target.clone(), replace));
             }
             check_inside(&*dst, &target, &dest.path, false)?;
-            copy_tree(&*sv, src, &*dst, &target, t, false)?;
-            if mv {
-                delete_tree(&*sv, src, None)?;
+            if mv && src.vfs == dest.vfs {
+                t.detail(src.name.clone());
+                if let Some(x) = &old {
+                    // The old one steps aside, and goes once the new one is there.
+                    let aside = temporary(&*dst, &target, t)?;
+                    if move_within(&*dst, &x.path, &aside)? {
+                        let r = move_within(&*dst, &src.path, &target);
+                        if matches!(r, Ok(true)) {
+                            moved();
+                            let mut a = x.clone();
+                            a.path = aside;
+                            delete_tree(&*dst, &a, None)?;
+                            continue;
+                        }
+                        dst.rename(&aside, &x.path)?;
+                        r?;
+                    }
+                } else if lookup(&*dst, &target)?.is_none() && move_within(&*dst, &src.path, &target)? {
+                    moved();
+                    continue;
+                }
+                // Another volume: copy, then delete.
+                let (b, f) = measure(&*sv, src, t)?;
+                t.bytes_total.fetch_add(b, Ordering::Relaxed);
+                t.files_total.fetch_add(f.saturating_sub(1), Ordering::Relaxed);
+            }
+            // The list on screen may be older than the file.
+            let fresh = if src.is_dir { Ok(src.clone()) } else { sv.stat(&src.path) };
+            let src = &match fresh {
+                Err(e) if e.is_not_found() && src.is_link => src.clone(),
+                r => r?,
+            };
+            let mut arrived = vec![];
+            let mut may_go = mv;
+            match old {
+                Some(x) if x.is_dir || src.is_dir => {
+                    // A file for a folder, or the other way round.
+                    let tmp = temporary(&*dst, &target, t)?;
+                    if let Err(e) = copy_tree(&*sv, src, &*dst, &tmp, t, &job, false, &mut arrived) {
+                        if let Ok(x) = dst.stat(&tmp) {
+                            let _ = delete_tree(&*dst, &x, None);
+                        }
+                        return Err(e);
+                    }
+                    may_go &= swap_in(&*sv, &src.path, &*dst, &tmp, &x, &src.name)?;
+                }
+                _ => copy_tree(&*sv, src, &*dst, &target, t, &job, replace, &mut arrived)?,
+            }
+            if may_go {
+                remove_moved(&*sv, src, &arrived, t, &job)?;
+                if lookup(&*sv, &src.path)?.is_none() {
+                    job.lock().unwrap().moved.insert(key(src));
+                }
             }
         }
         Ok(())
@@ -660,7 +937,7 @@ pub fn compress(items: Vec<FileEntry>, dest: Location, name: String, format: arc
             t.bytes_total.fetch_add(b, Ordering::Relaxed);
             t.files_total.fetch_add(fl, Ordering::Relaxed);
         }
-        let target = paths::join(&dest.path, &paths::unique(&dest.path, &name, |p| dst.exists(p)));
+        let target = paths::join(&dest.path, &free_name(&*dst, &dest.path, &name)?);
         let out = dst.open_write(&target)?;
         let r: R<()> = (|| {
             let mut sink = archive::writer(format, out, password.as_deref())?;
@@ -691,7 +968,7 @@ pub fn extract(arc: FileEntry, dest: Location) -> Arc<Task> {
         let root = if single {
             dest.path.clone()
         } else {
-            let r = paths::join(&dest.path, &paths::unique(&dest.path, &a.base_name(), |p| dst.exists(p)));
+            let r = paths::join(&dest.path, &free_name(&*dst, &dest.path, &a.base_name())?);
             dst.mkdir(&r)?;
             r
         };
@@ -705,7 +982,7 @@ pub fn extract(arc: FileEntry, dest: Location) -> Arc<Task> {
             t.check()?;
             t.detail(e.name.clone());
             let rel = e.path.trim_start_matches('/');
-            let target = if single { paths::join(&root, &paths::unique(&root, &e.name, |p| dst.exists(p))) } else { paths::join(&root, rel) };
+            let target = if single { paths::join(&root, &free_name(&*dst, &root, &e.name)?) } else { paths::join(&root, rel) };
             let dirs = if input.is_none() { target.clone() } else { paths::parent(&target) };
             if !single {
                 let mut d = root.clone();
@@ -722,7 +999,7 @@ pub fn extract(arc: FileEntry, dest: Location) -> Arc<Task> {
             created = Some(target.clone());
             let mut out = dst.open_write(&target)?;
             let mut stop = false;
-            fs::copy_stream(input, &mut out, |n| {
+            let n = fs::copy_stream(input, &mut out, |n| {
                 t.add_bytes(n);
                 if guard.wrote(n) {
                     stop = true;
@@ -732,6 +1009,7 @@ pub fn extract(arc: FileEntry, dest: Location) -> Arc<Task> {
             })
             .map_err(|err| if stop { FsError::new(f("{what} failed: no space left", &[("what", &e.name)])) } else { err })?;
             out.finish()?;
+            check_stored(&*dst, &target, &paths::name(&target), n)?;
             created = None;
             if e.modified > 0 {
                 let _ = dst.set_modified(&target, e.modified);
@@ -816,6 +1094,7 @@ pub fn sync(src: Location, dst: Location, mirror: bool, confirmed: SyncPlan) -> 
         }
         let from = registry::get(&src.vfs)?;
         let to = registry::get(&dst.vfs)?;
+        let job = JobRef::default();
         t.bytes_total.store(p.bytes, Ordering::Relaxed);
         t.files_total.store((deletes.len() + p.create.len() + p.copy.len() + p.update.len()) as u64, Ordering::Relaxed);
         if !mirror {
@@ -851,21 +1130,8 @@ pub fn sync(src: Location, dst: Location, mirror: bool, confirmed: SyncPlan) -> 
             let target = paths::join(&dst.path, rel);
             check_inside(&*to, &target, &dst.path, false)?;
             t.detail(rel.clone());
-            if !to.exists(&target) {
-                copy_file(&*from, &source, &*to, &target, t)?;
-            } else {
-                let dir = paths::parent(&target);
-                let tmp = paths::join(&dir, &paths::unique(&dir, &format!(".filesctrl-sync-{}", paths::name(&target)), |x| to.exists(x)));
-                copy_file(&*from, &source, &*to, &tmp, t)?;
-                if let Ok(old) = to.stat(&target) {
-                    if let Err(e) = delete_tree(&*to, &old, None) {
-                        let _ = to.delete(&tmp, false);
-                        return Err(e);
-                    }
-                }
-                to.rename(&tmp, &target).map_err(|_| FsError::new(f("The new {name} couldn't be put in place; it's kept as {temporary}", &[("name", rel), ("temporary", &paths::name(&tmp))])))?;
-                let _ = to.set_modified(&target, source.modified);
-            }
+            // (A changed file is written beside the old one, checked, and only then put in its place.)
+            put_file(&*from, &source, &*to, &target, t, &job, true)?;
             t.file_done();
         }
         Ok(())
@@ -918,9 +1184,9 @@ pub fn save_incoming(items: Vec<Incoming>, dest: Location) -> Arc<Task> {
                 t.file_done();
                 continue;
             }
-            let target = paths::join(&dest.path, &paths::unique(&dest.path, &name, |p| dst.exists(p)));
+            let target = paths::join(&dest.path, &free_name(&*dst, &dest.path, &name)?);
             check_inside(&*dst, &target, &dest.path, false)?;
-            if let Err(e) = copy_into(&mut input, &*dst, &target, t) {
+            if let Err(e) = copy_into(&mut input, &*dst, &target, &paths::name(&target), t) {
                 if count == 1 || e.kind == ErrKind::Cancelled {
                     return Err(e);
                 }
@@ -958,6 +1224,9 @@ pub fn folder_size(e: &FileEntry, cancel: &AtomicBool) -> R<(u64, u64)> {
 }
 
 #[cfg(test)]
+mod move_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -991,18 +1260,18 @@ mod tests {
         let lv = fs::local::LocalVfs;
         let ea = lv.stat(&a.to_string_lossy()).unwrap();
         let ey = lv.stat(&d.join("y.txt").to_string_lossy()).unwrap();
-        let v = wait(&paste(vec![ea.clone(), ey.clone()], Location::local(b.to_string_lossy().to_string()), false, Conflict::KeepBoth, false));
+        let v = wait(&paste(vec![ea.clone(), ey.clone()], Location::local(b.to_string_lossy().to_string()), false, Conflict::KeepBoth));
         assert_eq!(v.state, State::Done, "{v:?}");
         assert_eq!(std::fs::read(b.join("a/sub/x.txt")).unwrap(), b"hello");
         // Again: keep both.
-        let v = wait(&paste(vec![ey.clone()], Location::local(b.to_string_lossy().to_string()), false, Conflict::KeepBoth, false));
+        let v = wait(&paste(vec![ey.clone()], Location::local(b.to_string_lossy().to_string()), false, Conflict::KeepBoth));
         assert_eq!(v.state, State::Done);
         assert!(b.join("y (1).txt").exists());
         // Into itself is refused.
-        let v = wait(&paste(vec![ea.clone()], Location::local(a.join("sub").to_string_lossy().to_string()), true, Conflict::KeepBoth, false));
+        let v = wait(&paste(vec![ea.clone()], Location::local(a.join("sub").to_string_lossy().to_string()), true, Conflict::KeepBoth));
         assert_eq!(v.state, State::Failed);
         // Move.
-        let v = wait(&paste(vec![ey], Location::local(a.to_string_lossy().to_string()), true, Conflict::Replace, false));
+        let v = wait(&paste(vec![ey], Location::local(a.to_string_lossy().to_string()), true, Conflict::Replace));
         assert_eq!(v.state, State::Done);
         assert!(a.join("y.txt").exists() && !d.join("y.txt").exists());
         // Swap two names through the two-step rename.

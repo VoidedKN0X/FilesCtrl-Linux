@@ -68,6 +68,12 @@ pub fn get(id: &str) -> R<Arc<dyn Vfs>> {
     Err(FsError::new(t("Not a server")))
 }
 
+/// The tests' own file systems (a server that breaks on purpose).
+#[cfg(any(test, feature = "testhooks"))]
+pub fn put(server: &str, v: Arc<dyn Vfs>) {
+    with(|r| r.remotes.insert(server.to_string(), v));
+}
+
 /// The connection to [server], only if one is open (Places shows storage use for those).
 pub fn connected(server: &str) -> Option<Arc<dyn Vfs>> {
     with(|r| r.remotes.get(server).cloned())

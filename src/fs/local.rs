@@ -188,7 +188,7 @@ impl Vfs for LocalVfs {
         r.map_err(|e| FsError::new(crate::i18n::f("Couldn't delete {name}: {error}", &[("name", &paths::name(path)), ("error", &FsError::from_io(e, t("Deleting"), path))])))
     }
     fn rename(&self, from: &str, to: &str) -> R<()> {
-        if fs::symlink_metadata(to).is_ok() && from != to && !from.eq_ignore_ascii_case(to) {
+        if super::taken(self, from, to)? {
             return Err(FsError::exists(to));
         }
         fs::rename(from, to).map_err(|e| {
@@ -210,6 +210,9 @@ impl Vfs for LocalVfs {
     }
     fn exists(&self, path: &str) -> bool {
         fs::symlink_metadata(path).is_ok()
+    }
+    fn identity(&self, path: &str) -> Option<String> {
+        fs::metadata(path).ok().map(|m| format!("{}:{}", m.dev(), m.ino()))
     }
     fn local_path(&self, path: &str) -> Option<PathBuf> {
         Some(PathBuf::from(path))
