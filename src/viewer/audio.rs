@@ -20,8 +20,9 @@ use crate::rt;
 use crate::ui::widgets::*;
 use crate::ui::window::Window;
 
-/// How long the sound service may be silent before playing is given up.
+/// How long the sound service may be silent before playing is given up, and also the place of a file elsewhere.
 const PATIENCE_MS: i64 = 5000;
+const PATIENCE_ELSEWHERE_MS: i64 = 20_000;
 
 /// "1:05" or "1:02:03".
 pub fn time(ms: i64) -> String {
@@ -240,16 +241,19 @@ fn player(win: &Window, page: &adw::NavigationPage, tv: &adw::ToolbarView, e: &F
     {
         let (scale, pos_l, dur_l, duration, dragging, hand, position) = (scale.clone(), pos_l.clone(), dur_l.clone(), duration.clone(), dragging.clone(), hand.clone(), position.clone());
         let (tv, name, playing) = (tv.clone(), e.name.clone(), playing.clone());
+        // (What was copied to the cache is here too.)
+        let here = e.vfs == crate::fs::local::ID || copy.borrow().is_some();
         let wk = page.downgrade();
         glib::timeout_add_local(std::time::Duration::from_millis(250), move || {
             if wk.upgrade().is_none() {
                 return glib::ControlFlow::Break;
             }
-            if hand.stuck_ms() > PATIENCE_MS {
+            if hand.stuck_ms() > if here { PATIENCE_MS } else { PATIENCE_ELSEWHERE_MS } {
                 // (It stops as soon as the sound service lets go.)
                 playing.set(false);
                 hand.set_state(gst::State::Null);
-                tv.set_content(Some(&super::error_view(&name, t("This phone's sound service doesn't answer, so this can't be played now."))));
+                let why = if here { t("This phone's sound service doesn't answer, so this can't be played now.") } else { t("Either the place where this file is or this phone's sound service doesn't answer, so it can't be played now.") };
+                tv.set_content(Some(&super::error_view(&name, why)));
                 return glib::ControlFlow::Break;
             }
             if duration.get() <= 0 {

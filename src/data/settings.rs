@@ -167,11 +167,14 @@ pub fn set_tabs(v: &str) {
         update(|s| s.tabs = sealed);
     }
 }
-/// What is still ordinary text in here is sealed (the data key is there).
+/// What is still ordinary text in the file is sealed (the data key is there). False: that couldn't be written.
 pub fn seal_ordinary() -> bool {
     use crate::data::sealed::{ordinary, seal};
-    let s = load();
-    if ordinary(&s.tabs) || ordinary(&s.last_save_to) {
+    let left = || {
+        let s = read_file();
+        ordinary(&s.tabs) || ordinary(&s.last_save_to)
+    };
+    if left() {
         // (In one step: tabs that are saved meanwhile are never replaced by older ones.)
         update(|s| {
             for x in [&mut s.tabs, &mut s.last_save_to] {
@@ -180,6 +183,7 @@ pub fn seal_ordinary() -> bool {
                 }
             }
         });
+        return !left();
     }
     true
 }
