@@ -31,6 +31,10 @@ enum Bad {
     NoAnswer,
     /// Renames, but the answer gets lost.
     RenameLost,
+    /// Tells no sizes: every file shows as 0 bytes.
+    NoSizes,
+    /// Capitals and small letters are the same to it (Windows, many NAS shares).
+    AnyCase,
 }
 
 /// A server whose files are a folder of this PC.
@@ -58,9 +62,22 @@ impl Srv {
         g.0 == b && path.contains(g.1)
     }
     fn p(&self, path: &str) -> String {
-        format!("{}{}", self.dir.to_string_lossy(), path.trim_end_matches('/'))
+        let mut p = self.dir.to_string_lossy().to_string();
+        for part in path.split('/').filter(|x| !x.is_empty()) {
+            let mut name = part.to_string();
+            if self.bad.lock().unwrap().0 == Bad::AnyCase {
+                if let Some(x) = std::fs::read_dir(&p).ok().and_then(|d| d.flatten().map(|e| e.file_name().to_string_lossy().to_string()).find(|n| n.to_lowercase() == part.to_lowercase())) {
+                    name = x;
+                }
+            }
+            p = format!("{p}/{name}");
+        }
+        p
     }
     fn e(&self, path: &str, mut e: FileEntry) -> FileEntry {
+        if self.is(Bad::NoSizes, path) {
+            e.size = 0;
+        }
         e.vfs = self.id.clone();
         e.path = path.to_string();
         e
@@ -113,6 +130,9 @@ impl Sink for Out {
 }
 
 impl Vfs for Srv {
+    fn identity(&self, path: &str) -> Option<String> {
+        Some(self.p(path))
+    }
     fn id(&self) -> String {
         self.id.clone()
     }
@@ -445,6 +465,87 @@ fn a_sync_never_puts_a_short_file_in_place() {
     let v = wait(sync(b.phone(), b.server(), false, SyncPlan::default()));
     assert_eq!(std::fs::read(b.there("a.txt")).ok().as_deref(), Some(&b"old"[..]), "{v:?}");
     assert_eq!(v.state, State::Failed);
+}
+
+#[test]
+fn a_mirror_deletes_only_after_everything_was_copied() {
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let b = Box1::new("mirror");
+    b.write("here/new.txt", &[5; 1000]);
+    b.write("here/turned/x.txt", b"now a folder");
+    b.write("there/old.txt", b"old");
+    b.write("there/turned", b"was a file");
+    let plan = plan_sync(&b.phone(), &b.server(), true, &mut || {}, &|| false).unwrap();
+    // The copy fails: what would have been deleted is still there.
+    b.srv.set(Bad::Cuts, "new.txt");
+    let v = wait(sync(b.phone(), b.server(), true, plan));
+    assert_eq!(v.state, State::Failed, "{v:?}");
+    assert_eq!(std::fs::read(b.there("old.txt")).ok().as_deref(), Some(&b"old"[..]));
+    b.srv.set(Bad::No, "");
+    let v = again(&v);
+    assert_eq!(v.state, State::Done, "{v:?}");
+    assert!(!b.there("old.txt").exists());
+    assert_eq!(std::fs::read(b.there("new.txt")).unwrap(), vec![5; 1000]);
+    assert_eq!(std::fs::read(b.there("turned/x.txt")).unwrap(), b"now a folder");
+}
+
+#[test]
+fn a_mirror_to_a_server_that_ignores_letter_case() {
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let b = Box1::new("mirrorcase");
+    b.write("here/a.txt", b"new");
+    b.write("here/dir/b.txt", b"new b");
+    b.write("there/A.txt", b"old");
+    b.write("there/DIR/b.txt", b"old b");
+    b.write("there/z.txt", b"goes");
+    b.srv.set(Bad::AnyCase, "");
+    let plan = plan_sync(&b.phone(), &b.server(), true, &mut || {}, &|| false).unwrap();
+    let v = wait(sync(b.phone(), b.server(), true, plan));
+    assert_eq!(v.state, State::Done, "{v:?}");
+    let at = |p: &str| std::fs::read(b.srv.p(p)).ok();
+    assert_eq!((at("/a.txt"), at("/dir/b.txt"), at("/z.txt")), (Some(b"new".to_vec()), Some(b"new b".to_vec()), None));
+}
+
+#[test]
+fn a_sync_with_itself_reached_two_ways_is_refused() {
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let b = Box1::new("one");
+    let two = Srv::new("two", b.d.join("there"));
+    b.write("there/d/e/a.txt", b"only copy");
+    let at = |p: &str| Location::new(two.id.clone(), p);
+    let here = Location::new(b.srv.id.clone(), "/d");
+    for other in ["/d", "/d/e", "/"] {
+        assert!(plan_sync(&here, &at(other), true, &mut || {}, &|| false).is_err(), "{other}");
+        assert!(plan_sync(&at(other), &here, true, &mut || {}, &|| false).is_err(), "{other}, the other way");
+    }
+    // Inside, in a folder that is still to be made.
+    assert!(plan_sync(&here, &at("/d/new/one"), true, &mut || {}, &|| false).is_err());
+    b.write("there/f/x", b"");
+    assert!(plan_sync(&here, &at("/f"), true, &mut || {}, &|| false).is_ok());
+}
+
+#[test]
+fn a_vault_on_a_server_that_tells_no_sizes() {
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let b = Box1::new("nosizes");
+    let data: Vec<u8> = (0..40_000).map(|i| (i % 251) as u8).collect();
+    b.write("here/x", b"");
+    crate::fs::crypto::create_vault(&*b.srv, "/v", "pass word", 1024).unwrap();
+    let v = registry::vault(&crate::fs::crypto::id_for(&Location::new(b.srv.id.clone(), "/v"))).unwrap();
+    v.unlock("pass word").unwrap();
+    let mut w = v.open_write("/a.bin").unwrap();
+    w.write_all(&data).unwrap();
+    w.finish().unwrap();
+    b.srv.set(Bad::NoSizes, "");
+    let mut out = vec![];
+    v.open_read("/a.bin").unwrap().read_to_end(&mut out).unwrap();
+    assert_eq!(out.len(), data.len());
+    assert!(out == data);
+    // And copied from there, out of the vault and plain.
+    b.write("there/p.bin", &data);
+    let v = wait(paste(vec![v.stat("/a.bin").unwrap(), b.srv.stat("/p.bin").unwrap()], b.phone(), false, Conflict::KeepBoth));
+    assert_eq!(v.state, State::Done, "{v:?}");
+    assert!(std::fs::read(b.here("a.bin")).unwrap() == data && std::fs::read(b.here("p.bin")).unwrap() == data);
 }
 
 #[test]

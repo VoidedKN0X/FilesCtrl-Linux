@@ -1096,14 +1096,33 @@ pub fn sync_problem(src: &Location, dst: &Location) -> Option<String> {
     None
 }
 
+/// [bp] is [ap] or somewhere in it, also when one place is reached two ways (a server saved twice).
+fn within(a: &dyn Vfs, ap: &str, b: &dyn Vfs, bp: &str) -> bool {
+    let mut p = bp.to_string();
+    loop {
+        if same_place(a, ap, b, &p) {
+            return true;
+        }
+        let up = paths::parent(&p);
+        if up == p || p.is_empty() {
+            return false;
+        }
+        p = up;
+    }
+}
+
 /// The dry run: what [sync] would do now. [on_folder] is called for every folder read.
 pub fn plan_sync(src: &Location, dst: &Location, mirror: bool, on_folder: &mut dyn FnMut(), cancel: &dyn Fn() -> bool) -> R<SyncPlan> {
     if let Some(p) = sync_problem(src, dst) {
         return Err(FsError::new(p));
     }
     let mut from = std::collections::HashMap::new();
-    list_tree(&*registry::get(&src.vfs)?, &src.path, "", &mut from, on_folder, cancel)?;
+    let sv = registry::get(&src.vfs)?;
     let dv = registry::get(&dst.vfs)?;
+    if within(&*sv, &src.path, &*dv, &dst.path) || within(&*dv, &dst.path, &*sv, &src.path) {
+        return Err(FsError::new(t_("One folder is inside the other. Pick a folder outside this one.")));
+    }
+    list_tree(&*sv, &src.path, "", &mut from, on_folder, cancel)?;
     let mut to = std::collections::HashMap::new();
     if dv.exists(&dst.path) {
         list_tree(&*dv, &dst.path, "", &mut to, on_folder, cancel)?;
@@ -1138,15 +1157,24 @@ pub fn sync(src: Location, dst: Location, mirror: bool, confirmed: SyncPlan) -> 
         if !to.exists(&dst.path) {
             to.mkdir(&dst.path)?;
         }
-        for rel in &deletes {
+        let remove = |rel: &String| -> R<()> {
             t.check()?;
             let target = paths::join(&dst.path, rel);
             check_inside(&*to, &target, &dst.path, false)?;
             t.detail(rel.clone());
-            if let Ok(e) = to.stat(&target) {
+            if let Some(e) = lookup(&*to, &target)? {
                 delete_tree(&*to, &e, None)?;
             }
             t.file_done();
+            Ok(())
+        };
+        // First only what is in the way: a file where a folder comes or the other way round, and a name that
+        // differs only in letter case from a new one (to many servers that's the same file). The rest goes when
+        // everything new is safely there.
+        let new: HashSet<String> = p.create.iter().chain(&p.copy).map(|r| r.to_lowercase()).collect();
+        let (first, last): (Vec<_>, Vec<_>) = deletes.iter().partition(|d| p.conflicts.contains(d) || new.contains(&d.to_lowercase()));
+        for rel in first {
+            remove(rel)?;
         }
         for rel in &p.create {
             t.check()?;
@@ -1166,6 +1194,9 @@ pub fn sync(src: Location, dst: Location, mirror: bool, confirmed: SyncPlan) -> 
             // (A changed file is written beside the old one, checked, and only then put in its place.)
             put_file(&*from, &source, &*to, &target, t, &job, true)?;
             t.file_done();
+        }
+        for rel in last {
+            remove(rel)?;
         }
         Ok(())
     })

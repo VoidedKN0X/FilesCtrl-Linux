@@ -483,8 +483,10 @@ impl Vfs for CryptoVfs {
         let mut hb = [0u8; crypt::HEADER_SIZE];
         src.read_exact(&mut hb).map_err(|_| damaged_file())?;
         let header = c.decrypt_header(&hb).map_err(|_| damaged_file())?;
-        // A length no whole file has: never read as an empty one.
-        let size = crypt::cleartext_size(st.size).ok_or_else(damaged_file)?;
+        // A length no whole file has: never read as an empty one. (Less than the header that was just read:
+        // this server doesn't tell sizes, so the file is counted.)
+        let stored = if st.size < crypt::HEADER_SIZE as u64 { super::copy_stream(&mut inner.open_read(&cp)?, &mut std::io::sink(), |_| true)? } else { st.size };
+        let size = crypt::cleartext_size(stored).ok_or_else(damaged_file)?;
         Ok(Box::new(DecReader { c, inner_vfs: inner, path: cp, inner: src, inner_pos: crypt::HEADER_SIZE as u64, header, size, pos: 0, buf: vec![], buf_chunk: None }))
     }
 
