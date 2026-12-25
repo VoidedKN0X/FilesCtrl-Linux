@@ -99,8 +99,6 @@ pub fn finish() {
         FAILED.store(true, Ordering::SeqCst);
         return;
     }
-    // (The settings say whether there is a lock, so they go with it.)
-    let _ = std::fs::remove_file(paths::config_dir().join("settings.json"));
     test_kill("unlocked");
     crate::intact::forget(&dir());
     crate::intact::forget(&paths::config_dir());
@@ -114,9 +112,17 @@ pub fn finish() {
 
 /// Deletes what is in [dir] except [keep]. True when nothing else is left.
 fn empty(dir: &Path, keep: &[&str]) -> bool {
-    let Ok(rd) = std::fs::read_dir(dir) else { return !dir.exists() };
+    let rd = match std::fs::read_dir(dir) {
+        Ok(l) => l,
+        // (A folder that can't be looked into may still hold something.)
+        Err(e) => return e.kind() == std::io::ErrorKind::NotFound,
+    };
     let mut ok = true;
-    for e in rd.flatten() {
+    for e in rd {
+        let Ok(e) = e else {
+            ok = false;
+            continue;
+        };
         if keep.iter().any(|k| e.file_name() == *k) {
             continue;
         }
@@ -144,7 +150,7 @@ async fn forget_items() -> bool {
     tokio::time::timeout(std::time::Duration::from_secs(15), work).await.ok().flatten().is_some()
 }
 
-/// Everything FilesCtrl keeps on this phone, except the lock and the settings (they hold its switch).
+/// Everything FilesCtrl keeps on this phone, except the lock.
 fn erase() -> bool {
     // Its entries for the login and for NtfyCtrl, so neither starts it any more.
     let config = gtk::glib::user_config_dir();
@@ -155,7 +161,7 @@ fn erase() -> bool {
     // The keyring only has the keys of the files that go here: without those files they open nothing.
     let _ = crate::rt::rt().block_on(forget_items());
     let mut ok = true;
-    ok &= empty(&paths::config_dir(), &["settings.json"]);
+    ok &= empty(&paths::config_dir(), &[]);
     ok &= empty(&paths::files_dir(), &KEEP);
     ok &= empty(&paths::cache_dir(), &[]);
     ok
