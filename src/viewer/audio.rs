@@ -124,6 +124,8 @@ fn player(win: &Window, page: &adw::NavigationPage, tv: &adw::ToolbarView, e: &F
     let playing = Rc::new(Cell::new(false));
     let duration = Rc::new(Cell::new(0i64));
     let dragging = Rc::new(Cell::new(false));
+    // The player got as far as being able to play.
+    let ready = Rc::new(Cell::new(false));
     let position = {
         let (hand, playing, duration) = (hand.clone(), playing.clone(), duration.clone());
         move || {
@@ -205,8 +207,14 @@ fn player(win: &Window, page: &adw::NavigationPage, tv: &adw::ToolbarView, e: &F
     let bus = pb.bus().expect("bus");
     let watch = {
         let (title, artist, fail, sp, name, hand) = (title.clone(), artist.clone(), fail.clone(), set_playing.clone(), e.name.clone(), hand.clone());
+        let (ready, pb) = (ready.clone(), pb.clone());
         bus.add_watch_local(move |_, msg| {
             use gst::MessageView;
+            if let MessageView::StateChanged(s) = msg.view() {
+                if s.current() >= gst::State::Paused && msg.src().is_some_and(|x| x == &pb) {
+                    ready.set(true);
+                }
+            }
             if hand.between() {
                 return glib::ControlFlow::Continue;
             }
@@ -243,12 +251,15 @@ fn player(win: &Window, page: &adw::NavigationPage, tv: &adw::ToolbarView, e: &F
         let (tv, name, playing) = (tv.clone(), e.name.clone(), playing.clone());
         // (What was copied to the cache is here too.)
         let here = e.vfs == crate::fs::local::ID || copy.borrow().is_some();
+        let since = std::time::Instant::now();
         let wk = page.downgrade();
         glib::timeout_add_local(std::time::Duration::from_millis(250), move || {
             if wk.upgrade().is_none() {
                 return glib::ControlFlow::Break;
             }
-            if hand.stuck_ms() > if here { PATIENCE_MS } else { PATIENCE_ELSEWHERE_MS } {
+            // (Opening the sound output is part of a state change, or of the player's own work after it.)
+            let patience = if here { PATIENCE_MS } else { PATIENCE_ELSEWHERE_MS };
+            if hand.stuck_ms() > patience || !ready.get() && since.elapsed().as_millis() as i64 > patience {
                 // (It stops as soon as the sound service lets go.)
                 playing.set(false);
                 hand.set_state(gst::State::Null);
