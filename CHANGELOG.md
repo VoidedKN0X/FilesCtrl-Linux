@@ -4,6 +4,10 @@ What changed in each release of FilesCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FilesCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.23 (2026-12-25)
+
+Tapping or dragging the bar of a sound file could leave the sound standing still: seen on a phone with 1.0.22 in three starts out of three and with 1.0.21 in the one start tried. In this version the same file played on in all three starts, after taps, a drag and jumps of ten seconds. Moving the bar while paused stays paused at the new place. The sound goes to the new place once the bar has been still for a quarter of a second. Tried with one MP3 file and a stand-in for the phone's sound output.
+
 ## v1.0.22 (2026-12-25)
 
 The audio player never waits for the phone's sound service any more; when that doesn't answer, FilesCtrl says so after five seconds, or twenty for a file that isn't on this phone. Servers, bookmarks and open tabs saved while this phone's keyring doesn't answer are ordinary text until the keyring answers; they are now encrypted as soon as it does, instead of at their next change. No settings file is made while your servers or bookmarks can't be opened: it would have been one without them (going by the code). The keys of the PIN page stay in place while its text changes; at large text, taps could miss. New: short vibrations on tabs, switches and PIN keys, and a firmer one for a wrong PIN, in the same places as on Android. They follow the phone's own feedback setting. Seen on a Fairphone 6 with a stand-in for the sound service. Not tried: a file on a real server, fingerprint.
