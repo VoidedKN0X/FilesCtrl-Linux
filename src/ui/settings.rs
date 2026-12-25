@@ -303,12 +303,20 @@ fn ask_export(win: &Window) {
             let w3 = w2.clone();
             rt::spawn_local(async move {
                 let ok = rt::thread(move || {
+                    // A file without them would look like a whole one.
+                    if places && (crate::data::servers::unreadable() || crate::data::bookmarks::unreadable()) {
+                        return None;
+                    }
                     let now = glib::DateTime::now_local().ok().and_then(|d| d.format_iso8601().ok()).map(|s| s.to_string()).unwrap_or_default();
                     let text = backup::export(places, &now);
-                    file.replace_contents(text.as_bytes(), None, false, gio::FileCreateFlags::REPLACE_DESTINATION, gio::Cancellable::NONE).is_ok()
+                    file.replace_contents(text.as_bytes(), None, false, gio::FileCreateFlags::REPLACE_DESTINATION, gio::Cancellable::NONE).is_ok().into()
                 })
                 .await;
-                w3.toast(if ok { t("Settings saved") } else { t("Couldn't save the file") });
+                w3.toast(match ok {
+                    Some(true) => t("Settings saved"),
+                    Some(false) => t("Couldn't save the file"),
+                    None => t("Nothing was saved: your saved servers or bookmarks can't be opened right now. Try again in a moment."),
+                });
             });
         });
     });
