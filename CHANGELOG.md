@@ -4,6 +4,13 @@ What changed in each release of FilesCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FilesCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.20 (2026-12-25)
+
+Fixed: moving files to or from a server could lose a file. If the server stored only part of it but reported success, FilesCtrl said "Done" and deleted the original. It now compares the size of what was stored, and keeps the original and says so if anything doesn't match.
+Fixed: a damaged or cut-off file in a vault was copied as an empty file; going by the code, moving it could delete the original. It is now reported as damaged and left alone.
+Folders are emptied file by file, so what was skipped, added or changed meanwhile stays. "Try again" and Replace never overwrite a file before the new one is complete. A file on a WebDAV server can be opened without opening its folder first.
+Good to know: on servers sizes are compared, not contents. Uploading many small files to WebDAV takes longer because of the extra checks. Tested with a WebDAV and an SFTP test server; not with NFS, SMB or FTP.
+
 ## v1.0.19 (2026-12-24)
 
 A text file with unsaved changes now stays open while FilesCtrl is locked. Version 1.0.18 lost unsaved text in the editor when it locked. Security: while FilesCtrl is locked, windows that open are hidden too.
