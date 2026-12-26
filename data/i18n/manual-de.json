@@ -40,5 +40,6 @@
 "Servers: one or more may be missing. Add them again.": "Server: Einer oder mehrere können fehlen. Füge sie wieder hinzu.",
 "Bookmarks: some may be missing.": "Lesezeichen: Einige können fehlen.",
 "Saved vault passwords: you may have to enter them again.": "Gespeicherte Tresor-Passwörter: Du musst sie vielleicht erneut eingeben.",
-"This couldn't be saved. Is this phone's storage full?": "Das konnte nicht gespeichert werden. Ist der Speicher dieses Telefons voll?"
+"This couldn't be saved. Is this phone's storage full?": "Das konnte nicht gespeichert werden. Ist der Speicher dieses Telefons voll?",
+"A fingerprint was added or removed. Unlock with your PIN, then turn fingerprint unlock on again.": "Ein Fingerabdruck wurde hinzugefügt oder entfernt. Entsperre mit deiner PIN und aktiviere das Entsperren per Fingerabdruck dann erneut."
 }

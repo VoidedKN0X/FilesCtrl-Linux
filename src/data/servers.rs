@@ -442,6 +442,30 @@ pub fn rewrap(from: Option<[u8; 32]>, to: Option<[u8; 32]>) -> bool {
     persist(&s).is_ok()
 }
 
+/// One at a time: turning the lock on or off with what it encrypts, and [seal_again].
+pub static SEALING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+/// After an unlock, on a thread: what is saved without the lock's key is encrypted with it again (FilesCtrl ended while the lock was
+/// being turned off, or that couldn't be written).
+pub fn seal_again() {
+    let _one = SEALING.blocking_lock();
+    let Some(key) = crate::data::lock::key().filter(|_| crate::data::lock::enabled()) else { return };
+    let left = {
+        let mut s = STORE.lock().unwrap();
+        ensure(&mut s);
+        s.list.iter().any(|x| open(&x.password) || open(&x.private_key))
+    };
+    if left {
+        rewrap(None, Some(key));
+    }
+    crate::data::vaultpw::rewrap(None, Some(key));
+}
+
+/// A secret that is saved without the lock's key.
+fn open(enc: &str) -> bool {
+    !enc.is_empty() && !enc.starts_with(LOCKED_PREFIX)
+}
+
 /// One secret for the lock's key [to]; as it was when [from] doesn't open it.
 pub fn rewrapped(enc: &str, from: Option<[u8; 32]>, to: Option<[u8; 32]>) -> String {
     let cred = match enc.strip_prefix(LOCKED_PREFIX) {
@@ -545,6 +569,17 @@ mod tests {
         assert!(set_aside(&p));
         assert_eq!(std::fs::read_dir(&d).unwrap().count(), 2, "both are kept");
         std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn a_secret_takes_the_lock_key_once() {
+        let (a, b) = ([7; 32], [8; 32]);
+        let sealed = rewrapped("c1", None, Some(a));
+        assert!(open("c1") && !open(&sealed) && !open(""));
+        assert_eq!(rewrapped(&sealed, None, Some(a)), sealed, "one that has it stays as it is");
+        assert_eq!(rewrapped(&sealed, Some(a), None), "c1");
+        assert_eq!(rewrapped(&sealed, Some(b), None), sealed, "another key opens nothing, and nothing is lost");
+        assert_eq!(rewrapped("", None, Some(a)), "");
     }
 
     #[test]

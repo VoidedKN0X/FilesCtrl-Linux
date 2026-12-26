@@ -6,6 +6,7 @@ pub mod defaults;
 pub mod kept_copies;
 pub mod keys;
 pub mod later;
+pub mod fprint;
 pub mod guard;
 pub mod lock;
 #[allow(dead_code)]

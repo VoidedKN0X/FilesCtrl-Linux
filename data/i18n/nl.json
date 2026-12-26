@@ -725,5 +725,6 @@
 "Servers: one or more may be missing. Add them again.": "Servers: er kunnen er een of meer ontbreken. Voeg ze opnieuw toe.",
 "Bookmarks: some may be missing.": "Bladwijzers: er kunnen er ontbreken.",
 "Saved vault passwords: you may have to enter them again.": "Bewaarde kluiswachtwoorden: je moet ze misschien opnieuw invoeren.",
-"This couldn't be saved. Is this phone's storage full?": "Dit kon niet worden opgeslagen. Is de opslag van deze telefoon vol?"
+"This couldn't be saved. Is this phone's storage full?": "Dit kon niet worden opgeslagen. Is de opslag van deze telefoon vol?",
+"A fingerprint was added or removed. Unlock with your PIN, then turn fingerprint unlock on again.": "Er is een vingerafdruk toegevoegd of verwijderd. Ontgrendel met je pincode en zet ontgrendelen met vingerafdruk daarna opnieuw aan."
 }

@@ -136,6 +136,16 @@ pub fn open(w: &Window, name: &str) {
             });
         }
         "places" => w.select_tab("places"),
+        #[cfg(feature = "testhooks")]
+        "between" => {
+            gtk::glib::timeout_add_local(std::time::Duration::from_secs(1), || {
+                if crate::data::lock::enabled() && crate::data::lock::key().is_none() {
+                    return gtk::glib::ControlFlow::Continue;
+                }
+                say_between();
+                gtk::glib::ControlFlow::Break
+            });
+        }
         "setlock" => {
             let (w2, pin) = (w.clone(), arg.to_string());
             crate::rt::spawn_local(async move {
@@ -176,4 +186,27 @@ pub fn open(w: &Window, name: &str) {
             }
         }
     }
+}
+
+/// FILESCTRL_TEST_BETWEEN=1: while the lock is being turned off, a vault password and a server are saved; are they readable afterwards?
+#[cfg(feature = "testhooks")]
+pub fn save_between() {
+    if std::env::var("FILESCTRL_TEST_BETWEEN").is_ok() {
+        let a = crate::data::vaultpw::save("between", "made-up-1");
+        let s = crate::data::servers::NetServer { id: "between".into(), name: "Between".into(), host: "192.0.2.1".into(), password: "made-up-2".into(), ..Default::default() };
+        println!("TEST between: saved {:?} {:?}", a, crate::data::servers::save(&s));
+    }
+}
+
+#[cfg(feature = "testhooks")]
+pub fn saved_between() {
+    if std::env::var("FILESCTRL_TEST_BETWEEN").is_ok() {
+        say_between();
+    }
+}
+
+/// (Also FILESCTRL_PAGE=between, after an unlock.)
+#[cfg(feature = "testhooks")]
+fn say_between() {
+    println!("TEST between: lock {}, vault {:?}, server {:?}", crate::data::lock::enabled(), crate::data::vaultpw::get("between"), crate::data::servers::get("between").map(|s| s.password));
 }
