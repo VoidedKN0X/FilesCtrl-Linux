@@ -16,6 +16,7 @@ mod i18n;
 mod intact;
 mod ops;
 mod rt;
+mod saved;
 mod theme;
 mod ui;
 mod viewer;

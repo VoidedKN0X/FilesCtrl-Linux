@@ -32,7 +32,7 @@ fn change(f: impl FnOnce(&mut BTreeMap<String, String>)) -> Result<(), String> {
         return Err("a copy is still there".into());
     }
     let j = serde_json::to_vec(&new).map_err(|e| e.to_string())?;
-    crate::intact::write(&path(), &j).map_err(|e| e.to_string())?;
+    crate::intact::write(&path(), &j).map_err(|_| crate::i18n::t("This couldn't be saved. Is this phone's storage full?").to_string())?;
     *m = new;
     Ok(())
 }

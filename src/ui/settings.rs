@@ -192,18 +192,30 @@ fn privacy_group(win: &Window, col: &gtk::Box, s: &settings::Settings) {
         let fp = switch_row(t("Unlock with fingerprint"), Some(t("Your fingerprint, checked by the phone itself. The PIN is still needed after a restart and every 72 hours.")), Some("auth-fingerprint-symbolic"), fp_on, {
             let w = win.clone();
             move |on| {
-                let w = w.clone();
-                rt::spawn_local(async move {
-                    if !on {
-                        rt::run(lock::disable_fingerprint()).await;
+                if !on {
+                    rt::spawn_local(async { rt::run(lock::disable_fingerprint()).await });
+                    return;
+                }
+                // (Left without the PIN: this page is built again, with the row off.)
+                let (w2, at) = (w.clone(), lock::locks());
+                crate::ui::lock::before_fingerprint(&w, std::rc::Rc::new(move || {
+                    if lock::locks() != at {
                         return;
                     }
-                    let ok = lock::verify_fingerprint().await && rt::run(lock::enable_fingerprint()).await;
-                    if !ok {
-                        w.toast(t("Couldn't set up fingerprint unlock"));
+                    // Confirm your fingerprint once before it can unlock.
+                    let w = w2.clone();
+                    w.toast(t("Touch the fingerprint sensor"));
+                    rt::spawn_local(async move {
+                        let ok = lock::verify_fingerprint_since(at).await && rt::run(lock::enable_fingerprint()).await;
+                        if lock::locks() != at {
+                            return;
+                        }
+                        if !ok {
+                            w.toast(t("Couldn't set up fingerprint unlock"));
+                        }
                         events::emit(&Event::Settings);
-                    }
-                });
+                    });
+                }));
             }
         });
         if !fp_on {

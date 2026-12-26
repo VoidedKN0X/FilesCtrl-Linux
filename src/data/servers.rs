@@ -300,7 +300,7 @@ fn persist(s: &Store) -> Result<(), String> {
     let json = serde_json::to_string(&Disk { list: s.list.clone() }).unwrap_or_default();
     let old = std::fs::read_to_string(path()).unwrap_or_default();
     let Some(text) = sealed::seal(&json, &old) else { return Err(t("This phone's keyring isn't answering, so this can't be saved now. Try again in a moment.").into()) };
-    intact::write(&path(), text.as_bytes()).map_err(|e| e.to_string())
+    intact::write(&path(), text.as_bytes()).map_err(|_| t("This couldn't be saved. Is this phone's storage full?").to_string())
 }
 
 /// The file is sealed when it's still ordinary text (the data key is there). False: that couldn't be written.

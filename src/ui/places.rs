@@ -442,8 +442,12 @@ fn build(win: &Window, col: &gtk::Box) {
                 trailing.push(h.upcast());
             }
             let x = gtk::Button::builder().icon_name("window-close-symbolic").tooltip_text(t("Remove bookmark")).css_classes(["flat", "row-menu"]).build();
-            let l = loc.clone();
-            x.connect_clicked(move |_| bookmarks::remove(&l));
+            let (w2, l) = (win.clone(), loc.clone());
+            x.connect_clicked(move |_| {
+                if let Err(e) = bookmarks::remove(&l) {
+                    w2.toast(&e);
+                }
+            });
             trailing.push(x.upcast());
             let l = loc.clone();
             col.append(&place_row(&icon("user-bookmarks-symbolic", 20, &["dim-label"]).upcast(), &b.name, Some(&registry::title_of(&loc.vfs)), None, None, trailing, move || open(l.clone())));

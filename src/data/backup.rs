@@ -98,7 +98,8 @@ pub fn stricter_timeout(new: i64, cur: i64) -> bool {
     new < cur
 }
 
-fn apply_settings(o: &Value) {
+/// False: they couldn't be saved.
+fn apply_settings(o: &Value) -> bool {
     let b = |k: &str| o.get(k).and_then(|v| v.as_bool());
     let i = |k: &str| o.get(k).and_then(|v| v.as_i64());
     let st = |k: &str| o.get(k).and_then(|v| v.as_str()).map(String::from);
@@ -110,7 +111,7 @@ fn apply_settings(o: &Value) {
         _ => None,
     });
     let cur = settings::load();
-    settings::update(|s| {
+    let ok = settings::change(|s| {
         if let Some(t) = theme {
             s.theme = t.into();
         }
@@ -171,6 +172,7 @@ fn apply_settings(o: &Value) {
         }
     });
     let _ = lock::enabled();
+    ok.1
 }
 
 /// What [restore] did: servers added, servers already here, bookmarks added.
@@ -185,12 +187,12 @@ pub struct Restored {
 /// servers added when not here yet, without secrets or trusted keys; bookmarks added for places
 /// that exist here. Nothing already here is removed. Off the main thread.
 pub fn restore(c: &Contents) -> Restored {
-    if let Some(s) = c.json.get("settings").filter(|v| v.is_object()) {
-        apply_settings(s);
+    let mut problems = vec![];
+    if c.json.get("settings").filter(|v| v.is_object()).is_some_and(|s| !apply_settings(s)) {
+        problems.push(crate::i18n::t("This couldn't be saved. Is this phone's storage full?").to_string());
     }
     let mut ids = std::collections::HashMap::new();
     let (mut added, mut kept) = (0, 0);
-    let mut problems = vec![];
     let here = servers::all_plain();
     for s in &c.servers {
         if let Some(same) = here.iter().find(|x| x.same_as(s)) {
@@ -224,8 +226,9 @@ pub fn restore(c: &Contents) -> Restored {
             continue;
         }
         let name = if name.trim().is_empty() { mapped.name() } else { name.clone() };
-        if bookmarks::add(&name, &mapped).is_ok() {
-            marks += 1;
+        match bookmarks::add(&name, &mapped) {
+            Ok(()) => marks += 1,
+            Err(e) => problems.push(e),
         }
     }
     Restored { servers_added: added, servers_kept: kept, bookmarks_added: marks, problems }

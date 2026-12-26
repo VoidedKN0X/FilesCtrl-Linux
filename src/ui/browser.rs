@@ -1835,9 +1835,7 @@ impl Browser {
             let (w2, l2) = (w.clone(), loc.clone());
             items.push(Some(item(if marked { "user-bookmarks-symbolic" } else { "bookmark-new-symbolic" }, if marked { t("Remove bookmark") } else { t("Bookmark this folder") }, move || {
                 let Some(b) = w2.upgrade() else { return };
-                if marked {
-                    bookmarks::remove(&l2);
-                } else if let Err(e) = bookmarks::add(&b.title_text(), &l2) {
+                if let Err(e) = if marked { bookmarks::remove(&l2) } else { bookmarks::add(&b.title_text(), &l2) } {
                     b.win.toast(&e);
                 }
             })));
@@ -2079,9 +2077,7 @@ impl Browser {
         if e.is_dir && !in_vault {
             let marked = bookmarks::contains(&e.location());
             act!(if marked { "user-bookmarks-symbolic" } else { "bookmark-new-symbolic" }, if marked { t("Remove bookmark") } else { t("Bookmark") }, |b, e| {
-                if bookmarks::contains(&e.location()) {
-                    bookmarks::remove(&e.location());
-                } else if let Err(err) = bookmarks::add(&e.name, &e.location()) {
+                if let Err(err) = if bookmarks::contains(&e.location()) { bookmarks::remove(&e.location()) } else { bookmarks::add(&e.name, &e.location()) } {
                     b.win.toast(&err);
                 }
             });

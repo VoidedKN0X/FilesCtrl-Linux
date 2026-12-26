@@ -68,7 +68,7 @@ fn persist(s: &Store) -> Result<(), String> {
     let json = serde_json::to_string(&s.list).unwrap_or_default();
     let old = std::fs::read_to_string(path()).unwrap_or_default();
     let Some(text) = sealed::seal(&json, &old) else { return Err(t("This phone's keyring isn't answering, so this can't be saved now. Try again in a moment.").into()) };
-    intact::write(&path(), text.as_bytes()).map_err(|e| e.to_string())
+    intact::write(&path(), text.as_bytes()).map_err(|_| t("This couldn't be saved. Is this phone's storage full?").to_string())
 }
 
 /// The file is sealed when it's still ordinary text (the data key is there). False: that couldn't be written.
@@ -112,21 +112,30 @@ pub fn add(name: &str, loc: &Location) -> Result<(), String> {
             return Ok(());
         }
         s.list.push(Bookmark { name: name.to_string(), loc: key });
-        persist(&s)?;
+        if let Err(e) = persist(&s) {
+            s.list.pop();
+            return Err(e);
+        }
     }
     changed();
     Ok(())
 }
 
-pub fn remove(loc: &Location) {
+/// Err: it is still there.
+pub fn remove(loc: &Location) -> Result<(), String> {
     {
         let mut s = STORE.lock().unwrap();
         ensure(&mut s);
         let key = loc.key();
+        let before = s.list.clone();
         s.list.retain(|b| b.loc != key);
-        let _ = persist(&s);
+        if let Err(e) = persist(&s) {
+            s.list = before;
+            return Err(e);
+        }
     }
     changed();
+    Ok(())
 }
 
 /// Bookmarks on a server that was removed go with it.
@@ -140,7 +149,7 @@ pub fn remove_server(id: &str) {
         if s.list.len() == before {
             return;
         }
-        let _ = persist(&s);
+        crate::saved::tell(persist(&s));
     }
     changed();
 }

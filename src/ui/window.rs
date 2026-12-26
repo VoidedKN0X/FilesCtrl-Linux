@@ -248,6 +248,15 @@ impl Window {
             self.show_lock();
         }
         tell_unreadable(&self.0.win);
+        let me = self.clone();
+        crate::saved::on_failure(move || {
+            let now = me.0.win.is_visible() && !(lock::enabled() && !lock::is_open());
+            if now {
+                me.toast(crate::i18n::t("This couldn't be saved. Is this phone's storage full?"));
+            }
+            now
+        });
+        crate::saved::later();
     }
 
     pub fn show_main(&self) {

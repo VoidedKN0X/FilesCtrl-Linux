@@ -112,7 +112,7 @@ fn read_file() -> Settings {
         s.launcher_bookmarks = false;
     }
     if state == State::Damaged {
-        let _ = intact::write(&path(), &serde_json::to_vec_pretty(&s).unwrap_or_default());
+        crate::saved::json(&s, |b| intact::write(&path(), b));
     }
     s
 }
@@ -128,8 +128,13 @@ pub fn load() -> Settings {
     s
 }
 
-/// Saves a change; returns the settings after it.
+/// Saves a change; returns the settings after it. A failure is said (saved.rs).
 pub fn update(f: impl FnOnce(&mut Settings)) -> Settings {
+    change(f).0
+}
+
+/// As [update], and whether it was saved.
+pub fn change(f: impl FnOnce(&mut Settings)) -> (Settings, bool) {
     let s = {
         let mut c = CACHE.lock().unwrap();
         let mut s = c.clone().unwrap_or_else(|| {
@@ -141,9 +146,9 @@ pub fn update(f: impl FnOnce(&mut Settings)) -> Settings {
         *c = Some(s.clone());
         s
     };
-    let _ = intact::write(&path(), &serde_json::to_vec_pretty(&s).unwrap_or_default());
+    let ok = crate::saved::json(&s, |b| intact::write(&path(), b));
     crate::events::send(crate::events::Event::Settings);
-    s
+    (s, ok)
 }
 
 /// Back to the defaults ("Forgot PIN?" keeps the settings; this is for tests).
