@@ -4,6 +4,10 @@ What changed in each release of FilesCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FilesCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.25 (2026-12-26)
+
+in 1.0.24, when FilesCtrl locked in the split second after the right PIN while you turned the app lock off, the lock went off but the saved server passwords, private keys and remembered vault passwords could never be opened again and had to be typed in again; your files, vaults and list of servers were not touched. Now the app lock stays on then, and everything opens after the unlock. A server or vault password that is saved while the lock is being turned off stays readable too. Turning on the fingerprint asks for the app's own PIN first. When a finger is added to or removed from the phone, FilesCtrl asks for the PIN and turns fingerprint unlock off until you turn it on again. If you use the fingerprint: after this update FilesCtrl asks for the PIN once, then the finger works again. A message at the bottom wraps instead of being cut off. Checked on a Fairphone 6 and on a PC with the phone's system: the fault was seen there with a build of 1.0.24 that locks at exactly that moment. The fingerprint was tried with a stand-in for the reader, not with a real finger.
+
 ## v1.0.24 (2026-12-26)
 
 FilesCtrl now says so when a bookmark or a setting can't be saved, for example because the phone's storage is full. A bookmark that couldn't be removed stays in the list instead of coming back later. Turning on fingerprint unlock asks for your PIN first. Tried on the phone with test folders: a bookmark that couldn't be added or removed, a setting that couldn't be saved, and the update from 1.0.23 with a PIN. The fingerprint part was tried with a stand-in reader, not with a real finger.
