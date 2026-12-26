@@ -4,6 +4,12 @@ What changed in each release of FilesCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FilesCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.26 (2026-12-27)
+
+A screen reader now says the name of the delete key on the PIN page. Until now it was the only key there without one.
+
+Checked on a PC with the phone's system: the key's name as a screen reader gets it, the PIN and the fingerprint with a stand-in reader. Checked on a Fairphone 6: the update keeps the PIN; a wrong PIN is refused. Not tried: a screen reader itself, a real finger.
+
 ## v1.0.25 (2026-12-26)
 
 in 1.0.24, when FilesCtrl locked in the split second after the right PIN while you turned the app lock off, the lock went off but the saved server passwords, private keys and remembered vault passwords could never be opened again and had to be typed in again; your files, vaults and list of servers were not touched. Now the app lock stays on then, and everything opens after the unlock. A server or vault password that is saved while the lock is being turned off stays readable too. When a finger is added to or removed from the phone, FilesCtrl asks for the PIN and turns fingerprint unlock off until you turn it on again. If you use the fingerprint: after this update FilesCtrl asks for the PIN once, then the finger works again. A message at the bottom wraps instead of being cut off. Checked on a Fairphone 6 and on a PC with the phone's system: the fault was seen there with a build of 1.0.24 that locks at exactly that moment. The fingerprint was tried with a stand-in for the reader, not with a real finger.
