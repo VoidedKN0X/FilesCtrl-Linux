@@ -4,6 +4,10 @@ What changed in each release of FilesCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FilesCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.24 (2026-12-26)
+
+FilesCtrl now says so when a bookmark or a setting can't be saved, for example because the phone's storage is full. A bookmark that couldn't be removed stays in the list instead of coming back later. Turning on fingerprint unlock asks for your PIN first. Tried on the phone with test folders: a bookmark that couldn't be added or removed, a setting that couldn't be saved, and the update from 1.0.23 with a PIN. The fingerprint part was tried with a stand-in reader, not with a real finger.
+
 ## v1.0.23 (2026-12-25)
 
 Tapping or dragging the bar of a sound file could leave the sound standing still: seen on a phone with 1.0.22 in three starts out of three and with 1.0.21 in the one start tried. In this version the same file played on in all three starts, after taps, a drag and jumps of ten seconds. Moving the bar while paused stays paused at the new place. The sound goes to the new place once the bar has been still for a quarter of a second. Tried with one MP3 file and a stand-in for the phone's sound output.
