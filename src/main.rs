@@ -15,6 +15,7 @@ mod i18n;
 #[allow(dead_code)]
 mod intact;
 mod ops;
+mod picsize;
 mod rt;
 mod saved;
 mod theme;

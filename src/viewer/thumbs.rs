@@ -240,6 +240,9 @@ fn from_store(path: &Path, mtime_s: i64, px: u32) -> Option<gdk::Texture> {
         if text_of(&bytes, "Thumb::MTime").and_then(|m| m.parse::<i64>().ok()) != Some(mtime_s) {
             continue;
         }
+        if !crate::picsize::opens(&bytes, crate::picsize::OWN) {
+            continue;
+        }
         if let Ok(t) = gdk::Texture::from_bytes(&glib::Bytes::from_owned(bytes)) {
             return Some(t);
         }

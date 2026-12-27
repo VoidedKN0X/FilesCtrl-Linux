@@ -246,11 +246,15 @@ pub fn open(win: &Window, entries: Vec<FileEntry>, index: usize) {
     {
         let (c, u, l) = (carousel.clone(), update_bar.clone(), load_near.clone());
         let target = slides.borrow()[index].overlay.clone();
-        // Scrolled to the picture once the carousel has its size.
-        glib::idle_add_local_once(move || {
+        // Scrolled to the picture once the carousel has its size: before that it can stay on the first.
+        carousel.add_tick_callback(move |_, _| {
+            if c.width() == 0 {
+                return glib::ControlFlow::Continue;
+            }
             c.scroll_to(&target, false);
             u();
             l();
+            glib::ControlFlow::Break
         });
     }
     // Keys: arrows go through the pictures, Escape goes back.
@@ -325,7 +329,7 @@ fn load_blocking(e: &FileEntry) -> Result<Loaded, String> {
             (decode::open(decode::Source::Bytes(gb.clone())), Some(gb), Some(head))
         }
     };
-    let img = img.map_err(|_| t("This phone can't decode it. Another app may be able to open it.").to_string())?;
+    let img = img.map_err(|m| if m == t(decode::TOO_LARGE) { m } else { t("This phone can't decode it. Another app may be able to open it.").to_string() })?;
     let size = img.size();
     let first = img.frame(MAX_EDGE).map_err(|_| t("This phone can't decode it. Another app may be able to open it.").to_string())?;
     let exif = head.as_deref().and_then(super::exif::read_exif);

@@ -10,6 +10,9 @@ use std::path::Path;
 use gtk::{gdk, gio, glib};
 use glib::translate::*;
 
+use crate::i18n::t;
+use crate::picsize;
+
 #[link(name = "glycin-2")]
 unsafe extern "C" {
     fn gly_loader_new(file: *mut gio::ffi::GFile) -> *mut c_void;
@@ -57,6 +60,8 @@ fn check(p: *mut c_void, err: *mut glib::ffi::GError) -> Result<Obj, String> {
     Ok(Obj(p))
 }
 
+pub const TOO_LARGE: &str = "This picture is too large to show here";
+
 /// An opened picture: its size and its frames.
 pub struct Image {
     img: Obj,
@@ -79,7 +84,13 @@ pub fn open(src: Source) -> Result<Image, String> {
     unsafe { gly_loader_set_accepted_memory_formats(loader.0, SEL_R8G8B8A8 | SEL_R8G8B8 | SEL_R8G8B8A8_PREMULTIPLIED) };
     let mut err = std::ptr::null_mut();
     let img = unsafe { gly_loader_load(loader.0, &mut err) };
-    Ok(Image { img: check(img, err)?, _loader: loader })
+    let img = Image { img: check(img, err)?, _loader: loader };
+    // Only the header was read until here: a picture that would take all the memory isn't decoded.
+    let (w, h) = img.size();
+    if picsize::pixels(w, h) > picsize::OWN {
+        return Err(t(TOO_LARGE).into());
+    }
+    Ok(img)
 }
 
 /// One decoded frame: the picture and how long it shows (0 for a still picture).
@@ -113,6 +124,7 @@ impl Image {
     /// The first frame, at most [max_edge] pixels on its longer side (0: full size).
     pub fn frame(&self, max_edge: u32) -> Result<Frame, String> {
         let (w, h) = self.size();
+        let _turn = picsize::turn(w, h);
         let req = Obj(unsafe { gly_frame_request_new() });
         if max_edge > 0 && w.max(h) > max_edge {
             let s = max_edge as f64 / w.max(h) as f64;
@@ -132,7 +144,10 @@ impl Image {
 
 /// A picture scaled so its longer side is at most [max_edge] (0: full size).
 pub fn load(src: Source, max_edge: u32) -> Result<gdk::Texture, String> {
-    open(src)?.frame(max_edge).map(|f| f.texture)
+    let img = open(src)?;
+    // A folder full of very large pictures would take all the memory: those keep their icon.
+    if picsize::pixels(img.size().0, img.size().1) > picsize::SENT { return Err(t(TOO_LARGE).into()); }
+    img.frame(max_edge).map(|f| f.texture)
 }
 
 /// Plays an animation: frames are decoded on a thread of their own, two ahead, and arrive on the
@@ -146,6 +161,11 @@ pub fn animate(src_path: Option<std::path::PathBuf>, bytes: Option<glib::Bytes>)
             _ => return,
         };
         let Ok(img) = img else { return };
+        // Several frames are kept at full size: a very large animation stays on its first one.
+        let (w, h) = img.size();
+        if picsize::pixels(w, h) > picsize::SENT {
+            return;
+        }
         let Ok(first) = img.next() else { return };
         if first.delay_us <= 0 {
             return;
