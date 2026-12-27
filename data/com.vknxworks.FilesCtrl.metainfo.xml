@@ -96,6 +96,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.28" date="2026-12-27">
+      <description>
+        <p>In a PDF you had scrolled, pages could stay empty and the page number could be wrong. Every page in view is drawn now, and the number is that of the page in the middle of the screen. (Tried with a PDF of 120 pages on a Fairphone 6 and on a PC with the phone's system.)</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/FilesCtrl-Linux/releases/tag/v1.0.28</url>
+    </release>
     <release version="1.0.27" date="2026-12-27">
       <description>
         <p>When the first picture of a folder couldn't be shown, a damaged one for example, a tap on any other picture there could open the first one too. Going by the code, Share and Delete were then for that first one as well. Now the picture you tap opens.</p>

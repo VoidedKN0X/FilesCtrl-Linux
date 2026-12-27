@@ -4,6 +4,12 @@ What changed in each release of FilesCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FilesCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.28 (2026-12-27)
+
+In a PDF you had scrolled, pages could stay empty and the page number could be wrong. Every page in view is drawn now, and the number is that of the page in the middle of the screen. (Tried with a PDF of 120 pages on a Fairphone 6 and on a PC with the phone's system.)
+- **Fixed:** Zooming a PDF keeps the place you were looking at.
+- **Fixed:** On a zoomed photo, a double tap goes back to the whole photo and a single tap hides or shows the bars. Both did nothing.
+
 ## v1.0.27 (2026-12-27)
 
 When the first picture of a folder couldn't be shown, a damaged one for example, a tap on any other picture there could open the first one too. Going by the code, Share and Delete were then for that first one as well. Now the picture you tap opens.
