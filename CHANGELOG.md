@@ -4,6 +4,14 @@ What changed in each release of FilesCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FilesCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.27 (2026-12-27)
+
+When the first picture of a folder couldn't be shown, a damaged one for example, a tap on any other picture there could open the first one too. Going by the code, Share and Delete were then for that first one as well. Now the picture you tap opens.
+
+- A picture that says it is larger than 110 megapixels isn't opened any more; you read "This picture is too large to show here". A small file can claim any size, and opening it could take all of the phone's memory, going by the code.
+- Pictures of more than 65 megapixels keep the picture icon in a folder instead of a small picture; opening them works as before, up to 110.
+- Leaving Settings while FilesCtrl asked for your finger could still turn fingerprint unlock on. The question now ends when you leave the page. (Seen on a Fairphone 6 with a stand-in fingerprint reader; not tried with a real finger.)
+
 ## v1.0.26 (2026-12-27)
 
 A screen reader now says the name of the delete key on the PIN page. Until now it was the only key there without one.

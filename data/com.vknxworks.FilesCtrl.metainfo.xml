@@ -96,7 +96,13 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
-    <release version="1.0.26" date="2026-12-26">
+    <release version="1.0.27" date="2026-12-27">
+      <description>
+        <p>When the first picture of a folder couldn't be shown, a damaged one for example, a tap on any other picture there could open the first one too. Going by the code, Share and Delete were then for that first one as well. Now the picture you tap opens.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/FilesCtrl-Linux/releases/tag/v1.0.27</url>
+    </release>
+    <release version="1.0.26" date="2026-12-27">
       <url type="details">https://github.com/VoidedKN0X/FilesCtrl-Linux/releases/tag/v1.0.26</url>
     </release>
     <release version="1.0.25" date="2026-12-26">
