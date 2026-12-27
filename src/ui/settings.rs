@@ -197,16 +197,16 @@ fn privacy_group(win: &Window, col: &gtk::Box, s: &settings::Settings) {
                     return;
                 }
                 // (Left without the PIN: this page is built again, with the row off.)
-                let w2 = w.clone();
+                let (w2, stays) = (w.clone(), crate::ui::lock::page_stays(&w));
                 crate::ui::lock::before_fingerprint(&w, std::rc::Rc::new(move |at| {
                     if lock::locks() != at {
                         return;
                     }
                     // Confirm your fingerprint once before it can unlock.
-                    let w = w2.clone();
+                    let (w, stays) = (w2.clone(), stays.clone());
                     w.toast(t("Touch the fingerprint sensor"));
                     rt::spawn_local(async move {
-                        let ok = crate::ui::lock::turn_on_fingerprint(&w, at).await;
+                        let ok = crate::ui::lock::turn_on_fingerprint(&w, at, stays).await;
                         if lock::locks() != at {
                             return;
                         }
