@@ -4,7 +4,7 @@
 //! view and kept in memory only, zoom with a pinch or the buttons, and the page number.
 //! Password-protected PDFs open in another app.
 
-use std::cell::{Cell, RefCell};
+use std::cell::Cell;
 use std::ffi::{c_char, c_int, c_void};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
@@ -30,8 +30,6 @@ unsafe extern "C" {
 
 const MAX_BYTES: u64 = 512 * 1024 * 1024;
 const POPPLER_ERROR_ENCRYPTED: i32 = 1;
-/// Rendered pages kept at once.
-const KEEP: usize = 10;
 
 /// An open document; poppler is used by one thread at a time (behind the mutex).
 struct Doc(*mut c_void);
@@ -106,7 +104,7 @@ fn render(doc: &Doc, i: usize, width: i32) -> Option<(i32, i32, Vec<u8>, usize)>
 
 struct PageView {
     picture: gtk::Picture,
-    /// Width it was rendered at (0: not rendered).
+    /// Pixels wide it was rendered at (0: not rendered).
     rendered: Cell<i32>,
     loading: Cell<bool>,
 }
@@ -132,119 +130,226 @@ pub fn open(win: &Window, e: &FileEntry) {
     win.push(&page);
 }
 
-fn show(tv: &adw::ToolbarView, bar: &crate::ui::widgets::BackBar, doc: Arc<Mutex<Doc>>, sizes: Vec<(f64, f64)>) {
-    let total = sizes.len();
-    let col = gtk::Box::new(gtk::Orientation::Vertical, 8);
-    col.set_margin_top(8);
-    col.set_margin_bottom(8);
-    col.set_halign(gtk::Align::Center);
-    let pages: Rc<Vec<PageView>> = Rc::new(
-        (0..total)
-            .map(|i| {
-                let pic = gtk::Picture::builder().can_shrink(true).content_fit(gtk::ContentFit::Fill).css_classes(["pdf-page"]).build();
-                pic.update_property(&[gtk::accessible::Property::Label(&f("Page {n}", &[("n", &(i + 1))]))]);
-                col.append(&pic);
-                PageView { picture: pic, rendered: Cell::new(0), loading: Cell::new(false) }
-            })
-            .collect(),
-    );
-    let sc = gtk::ScrolledWindow::builder().vexpand(true).hexpand(true).child(&col).build();
-    let zoom = Rc::new(Cell::new(1.0f64));
-    let order: Rc<RefCell<Vec<usize>>> = Rc::new(RefCell::new(vec![]));
+/// A page is drawn at most this wide.
+const MAX_PX: i32 = 2400;
 
-    // Page sizes follow the window width and the zoom.
-    let layout = {
-        let (sc, pages, zoom, sizes) = (sc.clone(), pages.clone(), zoom.clone(), sizes.clone());
-        Rc::new(move || -> i32 {
-            let w = ((sc.width() - 16).max(100) as f64 * zoom.get()) as i32;
-            for (i, p) in pages.iter().enumerate() {
-                let (pw, ph) = sizes[i];
-                p.picture.set_size_request(w, (w as f64 * ph / pw) as i32);
-            }
-            w
-        })
-    };
-    // Draws the pages in view (and drops far-away ones); updates "Page n of total".
-    let refresh = {
-        let (sc, pages, doc, layout, order, bar) = (sc.clone(), pages.clone(), doc.clone(), layout.clone(), order.clone(), bar.clone());
-        Rc::new(move || {
-            let w = layout();
-            let adj = sc.vadjustment();
-            let (top, bottom) = (adj.value(), adj.value() + adj.page_size());
-            let mut current = 0;
-            for (i, p) in pages.iter().enumerate() {
-                let Some(b) = p.picture.compute_bounds(&sc.child().unwrap()) else { continue };
-                let (y0, y1) = (b.y() as f64, (b.y() + b.height()) as f64);
-                if y0 <= top + adj.page_size() / 2.0 {
-                    current = i;
+/// Above, between and below the pages; it doesn't grow with the zoom.
+const GAP: f64 = 8.0;
+
+fn page_width(window: i32, zoom: f64) -> i32 {
+    ((window - 16).max(100) as f64 * zoom) as i32
+}
+
+fn page_height(width: i32, (pw, ph): (f64, f64)) -> i32 {
+    (width as f64 * ph / pw) as i32
+}
+
+/// Where the point `y` of pages `old` wide is when they are `new` wide, and the height of all of them.
+fn place(sizes: &[(f64, f64)], old: i32, new: i32, y: f64) -> (f64, f64) {
+    let (mut was, mut now, mut at) = (GAP, GAP, None);
+    for s in sizes {
+        let (h0, h1) = (page_height(old, *s) as f64, page_height(new, *s) as f64);
+        // (In the gap below a page: its end.)
+        if at.is_none() && y < was + h0 + GAP {
+            at = Some(now + ((y - was) / h0.max(1.0)).clamp(0.0, 1.0) * h1);
+        }
+        was += h0 + GAP;
+        now += h1 + GAP;
+    }
+    (at.unwrap_or(now), now)
+}
+
+/// The page in the middle of what's in view, and the pages to have drawn: those in view and one view
+/// further up and down.
+fn in_view(sizes: &[(f64, f64)], width: i32, top: f64, view: f64) -> (usize, std::ops::Range<usize>) {
+    let (mut next, mut current, mut first, mut end) = (GAP, 0, None, 0);
+    for (i, s) in sizes.iter().enumerate() {
+        let (y0, y1) = (next, next + page_height(width, *s) as f64);
+        next = y1 + GAP;
+        if y0 <= top + view / 2.0 {
+            current = i;
+        }
+        if y1 >= top - view && y0 <= top + 2.0 * view {
+            first.get_or_insert(i);
+            end = i + 1;
+        }
+    }
+    (current, first.unwrap_or(end)..end)
+}
+
+struct Viewer {
+    // (Weak: the scroller's own handlers hold the viewer.)
+    sc: glib::WeakRef<gtk::ScrolledWindow>,
+    label: gtk::Label,
+    doc: Arc<Mutex<Doc>>,
+    sizes: Vec<(f64, f64)>,
+    pages: Vec<PageView>,
+    zoom: Cell<f64>,
+    /// The window's width the pages were last laid out for (0: not yet).
+    window: Cell<i32>,
+}
+
+impl Viewer {
+    /// Draws the pages in view and lets go of the far ones; updates "Page n of total".
+    fn refresh(self: &Rc<Self>) {
+        let Some(sc) = self.sc.upgrade() else { return };
+        // Not shown yet: it comes again with the first real width.
+        if self.window.get() == 0 {
+            return;
+        }
+        let w = page_width(self.window.get(), self.zoom.get());
+        // (At most 2400 pixels wide: at the largest zoom a page would take 130 MB.)
+        let px = (w * sc.scale_factor().max(1)).min(MAX_PX);
+        let adj = sc.vadjustment();
+        // (Worked out: a page's own place is counted from what is in view, and is the old one right after a zoom.)
+        let (current, near) = in_view(&self.sizes, w, adj.value(), adj.page_size());
+        for (i, p) in self.pages.iter().enumerate() {
+            if !near.contains(&i) {
+                // Far away: the picture goes, to keep memory low.
+                if p.rendered.replace(0) != 0 {
+                    p.picture.set_paintable(None::<&gdk::Paintable>);
                 }
-                let near = y1 >= top - adj.page_size() && y0 <= bottom + adj.page_size();
-                if !near || p.loading.get() || p.rendered.get() == w {
-                    continue;
-                }
-                p.loading.set(true);
-                let (doc, pages, order) = (doc.clone(), pages.clone(), order.clone());
-                let scale = sc.scale_factor().max(1);
-                rt::spawn_local(async move {
-                    let px = w * scale;
-                    let r = rt::thread(move || render(&doc.lock().unwrap(), i, px)).await;
-                    let p = &pages[i];
-                    p.loading.set(false);
-                    if let Some((pw, ph, data, stride)) = r {
-                        let tex = gdk::MemoryTexture::new(pw, ph, gdk::MemoryFormat::B8g8r8a8Premultiplied, &glib::Bytes::from_owned(data), stride);
-                        p.picture.set_paintable(Some(&tex));
-                        p.rendered.set(w);
-                        let mut o = order.borrow_mut();
-                        o.retain(|x| *x != i);
-                        o.push(i);
-                        while o.len() > KEEP {
-                            let old = o.remove(0);
-                            pages[old].picture.set_paintable(None::<&gdk::Paintable>);
-                            pages[old].rendered.set(0);
-                        }
-                    }
-                });
+                continue;
             }
-            bar.set_subtitle(&f("Page {n} of {total}", &[("n", &(current + 1)), ("total", &total)]));
+            if p.loading.get() || p.rendered.get() == px {
+                continue;
+            }
+            p.loading.set(true);
+            let (me, doc) = (self.clone(), self.doc.clone());
+            rt::spawn_local(async move {
+                let r = rt::thread(move || render(&doc.lock().unwrap(), i, px)).await;
+                let p = &me.pages[i];
+                p.loading.set(false);
+                p.rendered.set(px);
+                if let Some((pw, ph, data, stride)) = r {
+                    let tex = gdk::MemoryTexture::new(pw, ph, gdk::MemoryFormat::B8g8r8a8Premultiplied, &glib::Bytes::from_owned(data), stride);
+                    p.picture.set_paintable(Some(&tex));
+                }
+                // Scrolled past, zoomed or turned while it was drawn.
+                me.refresh();
+            });
+        }
+        self.label.set_label(&f("Page {n} of {total}", &[("n", &(current + 1)), ("total", &self.pages.len())]));
+        self.label.set_visible(true);
+    }
+
+    /// Lays the pages out for this window width and zoom; what's at `at` (in what's in view; None: its
+    /// middle) comes to the middle.
+    fn resize(self: &Rc<Self>, window: i32, zoom: f64, at: Option<(f64, f64)>) {
+        let Some(sc) = self.sc.upgrade() else { return };
+        let before = self.window.replace(window);
+        let (old, new) = (page_width(before, self.zoom.replace(zoom)), page_width(window, zoom));
+        for (p, s) in self.pages.iter().zip(&self.sizes) {
+            p.picture.set_size_request(new, page_height(new, *s));
+        }
+        if before > 0 && old != new {
+            let (across, down) = (sc.hadjustment(), sc.vadjustment());
+            let (vw, vh) = (across.page_size(), down.page_size());
+            let (x, y) = at.unwrap_or((vw / 2.0, vh / 2.0));
+            // (Before the pages are laid out again: a place that is set during or after that isn't shown.)
+            // A page is in the middle while it is narrower than the window.
+            let left = |w: i32| ((vw - w as f64) / 2.0).max(0.0);
+            let part = (across.value() + x - left(old)) / old as f64;
+            across.set_upper(vw.max(new as f64));
+            across.set_value(left(new) + part * new as f64 - vw / 2.0);
+            let (y, all) = place(&self.sizes, old, new, down.value() + y);
+            down.set_upper(vh.max(all));
+            down.set_value(y - vh / 2.0);
+        }
+        self.refresh();
+    }
+
+    fn set_zoom(self: &Rc<Self>, zoom: f64, at: Option<(f64, f64)>) {
+        if self.window.get() > 0 {
+            self.resize(self.window.get(), zoom.clamp(1.0, 4.0), at);
+        }
+    }
+}
+
+fn show(tv: &adw::ToolbarView, bar: &crate::ui::widgets::BackBar, doc: Arc<Mutex<Doc>>, sizes: Vec<(f64, f64)>) {
+    let col = gtk::Box::new(gtk::Orientation::Vertical, GAP as i32);
+    col.set_margin_top(GAP as i32);
+    col.set_margin_bottom(GAP as i32);
+    col.set_halign(gtk::Align::Center);
+    let pages = (0..sizes.len())
+        .map(|i| {
+            let pic = gtk::Picture::builder().can_shrink(true).content_fit(gtk::ContentFit::Fill).css_classes(["pdf-page"]).build();
+            pic.update_property(&[gtk::accessible::Property::Label(&f("Page {n}", &[("n", &(i + 1))]))]);
+            col.append(&pic);
+            PageView { picture: pic, rendered: Cell::new(0), loading: Cell::new(false) }
         })
-    };
+        .collect();
+    let sc = gtk::ScrolledWindow::builder().vexpand(true).hexpand(true).child(&col).build();
+    let v = Rc::new(Viewer { sc: sc.downgrade(), label: bar.live_subtitle(), doc, sizes, pages, zoom: Cell::new(1.0), window: Cell::new(0) });
     {
-        let r = refresh.clone();
-        sc.vadjustment().connect_value_changed(move |_| r());
-        // Once shown, and when the window changes size (the horizontal page size follows it).
-        let (r, last, sc2) = (refresh.clone(), Rc::new(Cell::new(0)), sc.clone());
-        sc.hadjustment().connect_changed(move |_| {
-            if sc2.width() != last.get() {
-                last.set(sc2.width());
-                r();
+        let v2 = v.clone();
+        sc.vadjustment().connect_value_changed(move |_| v2.refresh());
+        // Laid out for the window's width once there is one, and again when it changes (turned): the
+        // same page stays in view. (The horizontal page size follows the width.)
+        let (v2, waiting) = (v.clone(), Rc::new(Cell::new(false)));
+        sc.hadjustment().connect_changed(move |adj| {
+            if adj.page_size() as i32 == v2.window.get() || waiting.replace(true) {
+                return;
             }
-        });
-        let r = refresh.clone();
-        sc.connect_map(move |_| {
-            let r = r.clone();
-            glib::idle_add_local_once(move || r());
+            // (Not in the middle of laying out the window.)
+            let (v3, waiting) = (v2.clone(), waiting.clone());
+            glib::idle_add_local_once(move || {
+                waiting.set(false);
+                let Some(w) = v3.sc.upgrade().map(|sc| sc.width()).filter(|w| *w > 0) else { return };
+                if w != v3.window.get() {
+                    v3.resize(w, v3.zoom.get(), None);
+                }
+            });
         });
     }
-    // Zoom: buttons and pinch.
-    let set_zoom = {
-        let (zoom, refresh) = (zoom.clone(), refresh.clone());
-        Rc::new(move |z: f64| {
-            zoom.set(z.clamp(1.0, 4.0));
-            refresh();
-        })
-    };
-    let (z, s) = (zoom.clone(), set_zoom.clone());
-    bar.pack_end(&square_button("zoom-in-symbolic", t("Zoom in"), move || s(z.get() * 1.5)));
-    let (z, s) = (zoom.clone(), set_zoom.clone());
-    bar.pack_end(&square_button("zoom-out-symbolic", t("Zoom out"), move || s(z.get() / 1.5)));
+    // Zoom: buttons and pinch; what's in the middle stays there.
+    let v2 = v.clone();
+    bar.pack_end(&square_button("zoom-in-symbolic", t("Zoom in"), move || v2.set_zoom(v2.zoom.get() * 1.5, None)));
+    let v2 = v.clone();
+    bar.pack_end(&square_button("zoom-out-symbolic", t("Zoom out"), move || v2.set_zoom(v2.zoom.get() / 1.5, None)));
     let pinch = gtk::GestureZoom::new();
     let start = Rc::new(Cell::new(1.0));
-    {
-        let (st, zoom) = (start.clone(), zoom.clone());
-        pinch.connect_begin(move |_, _| st.set(zoom.get()));
-        let (start, s) = (start.clone(), set_zoom.clone());
-        pinch.connect_scale_changed(move |_, scale| s(start.get() * scale));
-    }
+    let (st, v2) = (start.clone(), v.clone());
+    pinch.connect_begin(move |_, _| st.set(v2.zoom.get()));
+    pinch.connect_scale_changed(move |_, scale| v.set_zoom(start.get() * scale, None));
     sc.add_controller(pinch);
     tv.set_content(Some(&sc));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_zoom_keeps_the_place_on_a_late_page() {
+        let sizes = vec![(100.0, 150.0); 120];
+        // Page 115, a quarter down: 114 pages with their gaps are above it, the gaps as large as before.
+        let at = |w: f64| 8.0 + 114.0 * (w * 1.5 + 8.0) + 0.25 * w * 1.5;
+        assert_eq!(place(&sizes, 400, 800, at(400.0)), (at(800.0), 8.0 + 120.0 * 1208.0));
+        assert_eq!(place(&sizes, 800, 400, at(800.0)).0, at(400.0));
+        // In the gap under page 1: its end. Above the first page: its top.
+        assert_eq!(place(&sizes, 400, 800, 8.0 + 600.0 + 4.0).0, 8.0 + 1200.0);
+        assert_eq!(place(&sizes, 400, 800, 2.0).0, 8.0);
+        // Below everything, and no pages at all.
+        assert_eq!(place(&sizes, 400, 800, 1e9).0, 8.0 + 120.0 * 1208.0);
+        assert_eq!(place(&[], 400, 800, 50.0), (8.0, 8.0));
+    }
+
+    #[test]
+    fn the_pages_in_view_are_the_ones_drawn_and_counted() {
+        // Upright and lying pages, 390 wide, 825 in view.
+        for page in [(100.0, 141.0), (160.0, 90.0)] {
+            let sizes = vec![page; 120];
+            let step = page_height(390, page) as f64 + GAP;
+            for i in 0..120 {
+                let top = GAP + i as f64 * step;
+                let (current, near) = in_view(&sizes, 390, top, 825.0);
+                let last = (((top + 825.0 - GAP) / step) as usize).min(119);
+                assert!(near.contains(&i) && near.contains(&last), "page {} at the top: {near:?}", i + 1);
+                assert!((i..=last).contains(&current));
+                assert!(near.len() <= (3.0 * 825.0 / step) as usize + 2);
+            }
+        }
+        assert_eq!(in_view(&[], 390, 0.0, 825.0), (0, 0..0));
+    }
 }

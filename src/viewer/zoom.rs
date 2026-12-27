@@ -201,12 +201,11 @@ impl ZoomView {
         self.add_controller(zoom);
 
         let drag = gtk::GestureDrag::new();
-        let w = self.downgrade();
-        drag.connect_drag_begin(move |g, _, _| {
+        let moving = std::rc::Rc::new(std::cell::Cell::new(false));
+        let (w, m) = (self.downgrade(), moving.clone());
+        drag.connect_drag_begin(move |_, _, _| {
             let Some(w) = w.upgrade() else { return };
-            if w.imp().scale.get() > 1.0 {
-                g.set_state(gtk::EventSequenceState::Claimed);
-            }
+            m.set(false);
             w.imp().pan_start.set(w.imp().off.get());
         });
         let w = self.downgrade();
@@ -216,6 +215,13 @@ impl ZoomView {
                 g.set_state(gtk::EventSequenceState::Denied);
                 return;
             }
+            // Ours once the finger really moves (before the pages would turn): claimed at the first touch, a tap or
+            // double tap on a photo that is zoomed in never arrived.
+            if !moving.get() && dx.abs().max(dy.abs()) < 4.0 {
+                return;
+            }
+            moving.set(true);
+            g.set_state(gtk::EventSequenceState::Claimed);
             let (x, y) = w.imp().pan_start.get();
             w.imp().off.set((x + dx, y + dy));
             w.clamp_offset();
