@@ -85,11 +85,3 @@ pub fn spinner() -> gtk::Widget {
 pub fn read_only(e: &FileEntry) -> bool {
     e.vfs.starts_with(crate::fs::archive::PREFIX) || registry::get(&e.vfs).map(|v| v.read_only()).unwrap_or(true)
 }
-
-/// A temporary copy in the cache (audio from archives and vaults), deleted when dropped.
-pub struct TempCopy(pub std::path::PathBuf);
-impl Drop for TempCopy {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.0);
-    }
-}

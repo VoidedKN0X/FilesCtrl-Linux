@@ -101,6 +101,11 @@ pub fn archive_vfs(id: &str) -> R<Arc<archive::ArchiveVfs>> {
     Ok(a)
 }
 
+/// The archive [id] if it is open already. For the window's thread: opening one reads it, from a server perhaps.
+pub fn open_archive(id: &str) -> Option<Arc<archive::ArchiveVfs>> {
+    with(|r| r.archives.iter().find(|(k, _)| k == id).map(|(_, a)| a.clone()))
+}
+
 /// The vault whose folder [id] points at (locked until unlocked).
 pub fn vault(id: &str) -> R<Arc<crypto::CryptoVfs>> {
     if let Some(v) = with(|r| r.vaults.get(id).cloned()) {
@@ -134,6 +139,7 @@ fn needed(in_use: &[String]) -> std::collections::HashSet<String> {
 
 /// Locks every vault that no running operation ([in_use] vfs ids) needs; returns how many stay unlocked.
 pub fn lock_vaults(in_use: &[String]) -> usize {
+    crate::data::copies::forget_played();
     let need = needed(in_use);
     let vaults: Vec<Arc<crypto::CryptoVfs>> = with(|r| r.vaults.values().cloned().collect());
     let mut left = 0;
@@ -189,5 +195,16 @@ pub fn title_of(vfs: &str) -> String {
     if let Some(sid) = vfs.strip_prefix(NET) {
         return servers::get_plain(sid).map(|s| s.title()).unwrap_or_else(|| t("Server was removed").into());
     }
+    if let Some(l) = archive::archive_of(vfs).or_else(|| crypto::folder_of(vfs)) {
+        return l.name();
+    }
     get(vfs).map(|v| v.title()).unwrap_or_default()
+}
+
+/// [Vfs::root_of] for the window's thread: an archive that isn't open yet is not read for it.
+pub fn root_of(loc: &crate::fs::Location) -> R<(String, String)> {
+    if loc.is_archive() || loc.is_vault() {
+        return Ok(("/".into(), title_of(&loc.vfs)));
+    }
+    get(&loc.vfs).map(|v| v.root_of(&loc.path))
 }

@@ -2,6 +2,7 @@
 pub mod away;
 pub mod backup;
 pub mod bookmarks;
+pub mod copies;
 pub mod defaults;
 pub mod kept_copies;
 pub mod keys;

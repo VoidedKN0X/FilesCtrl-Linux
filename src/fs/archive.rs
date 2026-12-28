@@ -459,53 +459,23 @@ fn fetch(loc: &Location) -> R<Data> {
         v.open_read(&loc.path)?.read_to_end(&mut b).map_err(|e| FsError::from_io(e, t("Reading"), &loc.path))?;
         return Ok(Data::Memory(Arc::new(b)));
     }
-    let dir = crate::data::paths::cache_dir().join("archives");
-    let _ = std::fs::create_dir_all(&dir);
+    let dir = crate::data::paths::cache_folder("archives");
     if let Some(sp) = super::local::statvfs(&dir.to_string_lossy()) {
         if sp.free < size + (16 << 20) {
             return Err(FsError::new(f("Not enough free space on the phone to read this {kind} (it has to be copied from the server first)", &[("kind", &name)])));
         }
     }
     use sha2::Digest;
-    let h = sha2::Sha256::digest(format!("{}{}{}", loc.key(), crate::data::paths::now_ms(), std::process::id()).as_bytes());
+    let h = sha2::Sha256::digest(format!("{}{}", loc.key(), crate::data::paths::unique()).as_bytes());
     let tag: String = h.iter().take(8).map(|b| format!("{b:02x}")).collect();
     let path = dir.join(format!("{tag}.arc"));
     let data = Data::File(path.clone(), true);
     let store_err = || FsError::new(t("Couldn't store a copy of the archive"));
-    let mut out = std::fs::File::create(&path).map_err(|_| store_err())?;
+    let mut out = crate::data::copies::create(&path).map_err(|_| store_err())?;
     let mut input = v.open_read(&loc.path)?;
     super::copy_stream(&mut input, &mut out, |_| true)?;
     out.sync_all().map_err(|_| store_err())?;
     Ok(data)
-}
-
-/// A temporary file (an entry too big for memory), deleted on drop.
-struct TempFile {
-    f: std::fs::File,
-    path: PathBuf,
-}
-impl Read for TempFile {
-    fn read(&mut self, b: &mut [u8]) -> std::io::Result<usize> {
-        self.f.read(b)
-    }
-}
-impl Seek for TempFile {
-    fn seek(&mut self, p: SeekFrom) -> std::io::Result<u64> {
-        self.f.seek(p)
-    }
-}
-impl Write for TempFile {
-    fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
-        self.f.write(b)
-    }
-    fn flush(&mut self) -> std::io::Result<()> {
-        self.f.flush()
-    }
-}
-impl Drop for TempFile {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.path);
-    }
 }
 
 trait SourceSink: Write + Read + Seek + Send {
@@ -516,7 +486,7 @@ impl SourceSink for Cursor<Vec<u8>> {
         self
     }
 }
-impl SourceSink for TempFile {
+impl SourceSink for std::fs::File {
     fn into_source(self: Box<Self>) -> Box<dyn Source> {
         self
     }
@@ -843,11 +813,8 @@ impl ArchiveVfs {
         let mut sink: Box<dyn SourceSink> = if in_memory {
             Box::new(Cursor::new(Vec::with_capacity(n.entry.size.min(MEMORY_LIMIT) as usize)))
         } else {
-            let dir = crate::data::paths::cache_dir().join("archives");
-            let _ = std::fs::create_dir_all(&dir);
-            let path = dir.join(format!("entry-{}-{index}", crate::data::paths::unique()));
-            let file = std::fs::OpenOptions::new().read(true).write(true).create_new(true).open(&path).map_err(|_| FsError::new(t("Couldn't store a copy of the archive")))?;
-            Box::new(TempFile { f: file, path })
+            let dir = crate::data::paths::cache_folder("archives");
+            Box::new(crate::data::copies::nameless(&dir, "entry").map_err(|_| FsError::new(t("Couldn't store a copy of the archive")))?)
         };
         let mut found = false;
         match self.tree.kind {
@@ -1190,16 +1157,14 @@ impl Drop for LibWriter {
 /// 7z: written to a temporary file (it needs to seek), then streamed into the Sink.
 struct SevenWriter {
     w: Option<sevenz_rust2::ArchiveWriter<std::fs::File>>,
-    tmp: PathBuf,
     out: Option<Box<dyn Sink>>,
 }
 
 impl SevenWriter {
     fn new(out: Box<dyn Sink>, password: Option<&str>) -> R<SevenWriter> {
         let dir = crate::data::paths::cache_dir();
-        let tmp = dir.join(format!("pack-{}.7z", crate::data::paths::unique()));
-        let file = std::fs::File::options().read(true).write(true).create_new(true).open(&tmp).map_err(|e| FsError::from_io(e, t("Creating file"), &tmp.to_string_lossy()))?;
-        let mut me = SevenWriter { w: None, tmp, out: Some(out) };
+        let file = crate::data::copies::nameless(&dir, "pack").map_err(|e| FsError::from_io(e, t("Creating file"), &dir.to_string_lossy()))?;
+        let mut me = SevenWriter { w: None, out: Some(out) };
         let mut w = sevenz_rust2::ArchiveWriter::new(file).map_err(|e| write_failed(&e))?;
         use sevenz_rust2::encoder_options::{AesEncoderOptions, Lzma2Options};
         match password {
@@ -1284,13 +1249,6 @@ impl ArchiveSink for SevenWriter {
         let mut out = self.out.take().ok_or_else(|| write_failed(&"7z"))?;
         super::copy_stream(&mut file, &mut out, |_| true)?;
         out.finish()
-    }
-}
-
-impl Drop for SevenWriter {
-    fn drop(&mut self) {
-        self.w.take();
-        let _ = std::fs::remove_file(&self.tmp);
     }
 }
 

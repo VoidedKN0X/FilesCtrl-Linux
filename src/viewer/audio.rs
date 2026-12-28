@@ -12,7 +12,7 @@ use adw::prelude::*;
 use gst::prelude::*;
 use gtk::glib;
 
-use super::TempCopy;
+use crate::data::copies::{self, TempCopy};
 use super::hand::Hand;
 use crate::fs::{FileEntry, FsError, R, registry};
 use crate::i18n::{f, t};
@@ -43,13 +43,12 @@ fn source(e: &FileEntry) -> R<(String, Option<TempCopy>)> {
         }
     }
     // A copy in the cache (vault files decrypted only there, and deleted again).
-    let dir = crate::data::paths::cache_dir().join("play");
-    let _ = std::fs::create_dir_all(&dir);
+    let dir = crate::data::paths::cache_folder("play");
     let ext = crate::fs::ext_of(&e.name);
-    let path = dir.join(format!("{}-{}.{}", std::process::id(), crate::data::paths::now_ms(), if ext.is_empty() { "bin".into() } else { ext }));
-    let copy = TempCopy(path.clone());
+    let path = dir.join(format!("{}.{}", crate::data::paths::unique(), if ext.is_empty() { "bin".into() } else { ext }));
+    let copy = TempCopy::new(path.clone());
     let mut input = v.open_read(&e.path)?;
-    let mut out = std::fs::File::create(&path).map_err(|x| FsError::from_io(x, t("Writing"), &path.to_string_lossy()))?;
+    let mut out = copies::create(&path).map_err(|x| FsError::from_io(x, t("Writing"), &path.to_string_lossy()))?;
     crate::fs::copy_stream(&mut input, &mut out, |_| true)?;
     Ok((gtk::gio::File::for_path(&path).uri().to_string(), Some(copy)))
 }

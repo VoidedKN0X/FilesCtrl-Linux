@@ -170,6 +170,8 @@ fn main() -> glib::ExitCode {
         dbus::register(app);
         // Copies handed to other apps last time aren't needed any more.
         std::thread::spawn(ui::actions::clear_cache);
+        let started = std::time::SystemTime::now();
+        std::thread::spawn(move || data::copies::sweep(started));
         std::thread::spawn(data::defaults::repair_entries);
     });
     app.connect_shutdown(|app| {

@@ -1148,7 +1148,7 @@ impl Browser {
             return t("This phone").into();
         }
         if loc.is_archive() {
-            let label = registry::archive_vfs(&loc.vfs).ok().map(|a| a.format_label()).filter(|l| !l.is_empty());
+            let label = registry::open_archive(&loc.vfs).map(|a| a.format_label()).filter(|l| !l.is_empty());
             return f("{place} · read-only", &[("place", &label.map(|l| f("{format} archive", &[("format", &l)])).unwrap_or_else(|| t("Archive").into()))]);
         }
         if loc.is_vault() {
@@ -1244,14 +1244,13 @@ impl Browser {
 
     pub fn can_go_up(&self) -> bool {
         let loc = self.location();
-        let Ok(v) = registry::get(&loc.vfs) else { return false };
-        loc.is_archive() || loc.is_vault() || loc.path != v.root_of(&loc.path).0
+        let Ok((root, _)) = registry::root_of(&loc) else { return false };
+        loc.is_archive() || loc.is_vault() || loc.path != root
     }
 
     pub fn up(self: &Rc<Self>, add_history: bool) {
         let loc = self.location();
-        let Ok(v) = registry::get(&loc.vfs) else { return };
-        let (root, _) = v.root_of(&loc.path);
+        let Ok((root, _)) = registry::root_of(&loc) else { return };
         if loc.path == root {
             let outer = archive::archive_of(&loc.vfs).or_else(|| crypto::folder_of(&loc.vfs));
             if let Some(o) = outer {
@@ -2264,8 +2263,7 @@ pub fn read_only_vfs(id: &str, depth: u32) -> bool {
 
 /// The breadcrumb trail: inside an archive or vault, the folders it's in come first.
 pub fn crumbs_for(loc: &Location, depth: u32) -> Vec<(String, Location)> {
-    let Ok(v) = registry::get(&loc.vfs) else { return vec![] };
-    let (root, label) = v.root_of(&loc.path);
+    let Ok((root, label)) = registry::root_of(loc) else { return vec![] };
     let mut out = vec![];
     if depth < 8 {
         if let Some(arc) = archive::archive_of(&loc.vfs) {
@@ -2275,7 +2273,6 @@ pub fn crumbs_for(loc: &Location, depth: u32) -> Vec<(String, Location)> {
             out.extend(crumbs_for(&fo.parent(), depth + 1));
         }
     }
-    let label = if loc.is_archive() { archive::archive_of(&loc.vfs).map(|a| a.name()).unwrap_or(label) } else if loc.is_vault() { crypto::folder_of(&loc.vfs).map(|a| a.name()).unwrap_or(label) } else { label };
     out.push((label, Location::new(loc.vfs.clone(), root.clone())));
     let rest = loc.path.strip_prefix(&root).unwrap_or(&loc.path).trim_matches('/').to_string();
     if !rest.is_empty() {

@@ -57,6 +57,11 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     std::fs::rename(&tmp, path)
 }
 
+/// A folder in [cache_dir], only for this user too.
+pub fn cache_folder(name: &str) -> PathBuf {
+    ensure(cache_dir().join(name))
+}
+
 /// A part for a temporary file's name that no other call gets, also not in the same millisecond.
 pub fn unique() -> String {
     static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);

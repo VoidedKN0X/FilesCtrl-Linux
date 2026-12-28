@@ -134,6 +134,7 @@ impl CryptoVfs {
 
     /// Wipes the keys. Open streams stop working; the next use asks for the password again.
     pub fn lock(&self) {
+        crate::data::copies::forget_played();
         let c = self.cryptor.write().unwrap().take();
         if let Some(c) = c {
             c.key.destroy();
