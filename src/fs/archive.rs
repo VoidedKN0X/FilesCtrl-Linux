@@ -845,7 +845,7 @@ impl ArchiveVfs {
         } else {
             let dir = crate::data::paths::cache_dir().join("archives");
             let _ = std::fs::create_dir_all(&dir);
-            let path = dir.join(format!("entry-{}-{}-{index}", std::process::id(), crate::data::paths::now_ms()));
+            let path = dir.join(format!("entry-{}-{index}", crate::data::paths::unique()));
             let file = std::fs::OpenOptions::new().read(true).write(true).create_new(true).open(&path).map_err(|_| FsError::new(t("Couldn't store a copy of the archive")))?;
             Box::new(TempFile { f: file, path })
         };
@@ -1197,7 +1197,7 @@ struct SevenWriter {
 impl SevenWriter {
     fn new(out: Box<dyn Sink>, password: Option<&str>) -> R<SevenWriter> {
         let dir = crate::data::paths::cache_dir();
-        let tmp = dir.join(format!("pack-{}-{}.7z", std::process::id(), crate::data::paths::now_ms()));
+        let tmp = dir.join(format!("pack-{}.7z", crate::data::paths::unique()));
         let file = std::fs::File::options().read(true).write(true).create_new(true).open(&tmp).map_err(|e| FsError::from_io(e, t("Creating file"), &tmp.to_string_lossy()))?;
         let mut me = SevenWriter { w: None, tmp, out: Some(out) };
         let mut w = sevenz_rust2::ArchiveWriter::new(file).map_err(|e| write_failed(&e))?;
