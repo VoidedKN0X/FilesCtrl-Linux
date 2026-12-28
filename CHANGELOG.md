@@ -4,6 +4,18 @@ What changed in each release of FilesCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FilesCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.30 (2026-12-28)
+
+opening an archive on a server (WebDAV, SMB, FTP) no longer stops the window. Before, it could stand still until the server had answered, and with a bookmark into such an archive FilesCtrl didn't open at all. Now you see the page at once with its progress, Back works, and when the server doesn't answer it says so. (Found and checked on a PC with a made-up server.)
+
+**Fixed:** if FilesCtrl was killed while it packed a 7z, read a file in an archive or played a sound from a vault, a copy could stay behind in its cache folder, unprotected. Copies for packing and reading now never have a name there, so nothing stays. What the player needs is deleted when you close it, when FilesCtrl or a vault locks, and at the next start. Copies left by earlier versions are deleted at the first start too.
+
+**Fixed:** the app PIN and the saved server passwords survive a change of the phone's keyring service (from gnome-keyring to oo7). Before, a PIN changed after such a switch could end up in the keyring twice. Found by testing on a PC. Also closed: in rare cases a check at the start could keep the app from opening (seen in another Ctrl app, not in this one).
+
+**Better:** at a large text size Places fits the screen, the choices for upper and lower case in Rename stand under each other when there is no room beside, and long buttons and answers are shown whole.
+
+Checked on a Fairphone 6: update from 1.0.28 with a PIN, PIN changed, old PIN refused; a 7z made and opened; a sound in a vault played, its copy gone after closing it. The rest was checked on a PC with the phone's system.
+
 ## v1.0.28 (2026-12-27)
 
 In a PDF you had scrolled, pages could stay empty and the page number could be wrong. Every page in view is drawn now, and the number is that of the page in the middle of the screen. (Tried with a PDF of 120 pages on a Fairphone 6 and on a PC with the phone's system.)
