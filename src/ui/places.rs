@@ -313,7 +313,7 @@ fn fill_drives(col: &gtk::Box) {
                 let sp = rt::thread(move || local::statvfs(&path)).await.filter(|s| s.total > 0);
                 if let Some(s) = sp {
                     if let Some(tx) = find_texts(&r2) {
-                        tx.append(&gtk::Label::builder().label(f("{free} free of {total}", &[("free", &util::size(s.free)), ("total", &util::size(s.total))])).xalign(0.0).css_classes(["file-meta"]).build());
+                        tx.append(&gtk::Label::builder().label(f("{free} free of {total}", &[("free", &util::size(s.free)), ("total", &util::size(s.total))])).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["file-meta"]).build());
                         tx.append(&progress_line(1.0 - s.free as f64 / s.total as f64));
                     }
                 }
@@ -355,7 +355,7 @@ fn build(win: &Window, col: &gtk::Box) {
         card.append(&top);
         let ring_slot = vbox(0);
         card.append(&ring_slot);
-        let meta = gtk::Label::builder().css_classes(["mono", "dim-label", "ring-meta"]).build();
+        let meta = gtk::Label::builder().wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).justify(gtk::Justification::Center).css_classes(["mono", "dim-label", "ring-meta"]).build();
         card.append(&meta);
         let is_open = cur.as_ref().map(|c| c.is_local() && crate::fs::paths::is_within(&c.path, &primary.path)).unwrap_or(false);
         let path = primary.path.clone();
@@ -422,8 +422,8 @@ fn build(win: &Window, col: &gtk::Box) {
     add.append(&icon("list-add-symbolic", 20, &["accent-icon"]));
     let tx = vbox(0);
     tx.set_valign(gtk::Align::Center);
-    tx.append(&gtk::Label::builder().label(t("Add network")).xalign(0.0).css_classes(["file-name", "strong"]).build());
-    tx.append(&gtk::Label::builder().label(t("NFS, SMB, SFTP, FTP or WebDAV")).xalign(0.0).css_classes(["file-meta"]).build());
+    tx.append(&gtk::Label::builder().label(t("Add network")).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["file-name", "strong"]).build());
+    tx.append(&gtk::Label::builder().label(t("NFS, SMB, SFTP, FTP or WebDAV")).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["file-meta"]).build());
     add.append(&tx);
     let add_btn = gtk::Button::builder().child(&add).css_classes(["outline-button", "add-network"]).build();
     let w2 = win.clone();

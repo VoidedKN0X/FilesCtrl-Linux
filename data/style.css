@@ -185,8 +185,9 @@ popover.ctrl-menu > contents { padding: 6px; border-radius: 18px; }
 .hero-button { margin: 8px 20px; padding: 0; background: transparent; }
 .ring-meta { margin-top: -6px; }
 /* CtrlType.BigNumber: 64, bold, tight. */
-.big-number { font-size: 48pt; font-weight: 700; letter-spacing: -3.2px; }
-.big-unit { font-size: 18pt; font-weight: 700; margin-bottom: 10px; }
+/* (Pixels: the number stands inside a ring that doesn't grow with the text size.) */
+.big-number { font-size: 64px; font-weight: 700; letter-spacing: -3.2px; }
+.big-unit { font-size: 24px; font-weight: 700; margin-bottom: 10px; }
 .place-line { margin: 0 20px 0 20px; border-top: 1px solid var(--ctrl-divider); min-height: 60px; }
 .place-button { padding: 10px 0; border-radius: 0; }
 /* CtrlChip: mono, semibold, a thin edge in the highest tone, fully round. */
@@ -194,7 +195,7 @@ popover.ctrl-menu > contents { padding: 6px; border-radius: 18px; }
 .status-dot { border-radius: 999px; background: var(--ctrl-inactive); min-width: 8px; min-height: 8px; }
 .status-dot.on { background: var(--accent-color); }
 .status-pill { font-family: monospace; font-weight: 400; font-size: 8.25pt; letter-spacing: 1px; color: var(--accent-color); margin-left: 8px; }
-.add-network { margin: 10px 20px; min-height: 56px; padding: 0 20px; border-radius: 999px; }
+.add-network { margin: 10px 20px; min-height: 56px; padding: 8px 20px; border-radius: 36px; }
 .unreadable-card { margin: 10px 20px; }
 /* The folder picker */
 .picker-list { padding-bottom: 24px; }
