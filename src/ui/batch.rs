@@ -22,7 +22,7 @@ pub fn open(win: &Window, items: Vec<FileEntry>, taken: HashSet<String>, done: R
     let find = gtk::Entry::new();
     let replace = gtk::Entry::new();
     let match_case = gtk::CheckButton::with_label(t("Match upper and lower case"));
-    crate::ui::widgets::wrap_check(&match_case);
+    wrap_check(&match_case);
     let template = gtk::Entry::builder().text(NAME).build();
     let start = gtk::Entry::builder().text("1").input_purpose(gtk::InputPurpose::Digits).build();
     body.append(&field(t("Find"), &find, None));
@@ -37,9 +37,16 @@ pub fn open(win: &Window, items: Vec<FileEntry>, taken: HashSet<String>, done: R
     lower.set_group(Some(&keep));
     upper.set_group(Some(&keep));
     keep.set_active(true);
-    cases.append(&keep);
-    cases.append(&lower);
-    cases.append(&upper);
+    for c in [&keep, &lower, &upper] {
+        cases.append(c);
+    }
+    // Side by side only when their words fit in the narrowest question (360 wide, 24 of margin on both sides).
+    if cases.measure(gtk::Orientation::Horizontal, -1).1 > 312 {
+        cases.set_orientation(gtk::Orientation::Vertical);
+        for c in [&keep, &lower, &upper] {
+            wrap_check(c);
+        }
+    }
     body.append(&cases);
     body.append(&ctrl_label(t("Preview")));
     let preview = vbox(6);
@@ -98,6 +105,8 @@ pub fn open(win: &Window, items: Vec<FileEntry>, taken: HashSet<String>, done: R
             let problems = p.iter().filter(|x| x.1.is_some()).count();
             d.set_response_label("ok", &f("Rename {n}", &[("n", &changes)]));
             d.set_response_enabled("ok", changes > 0 && problems == 0);
+            // (The number in the button can make it a line longer.)
+            whole_buttons(d.upcast_ref());
         }
     };
     refresh();

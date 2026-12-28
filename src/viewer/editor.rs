@@ -358,6 +358,7 @@ fn editor(win: &Window, src: Src) {
                 }
                 _ => {}
             });
+            d.connect_map(|d| crate::ui::widgets::whole_buttons(d.upcast_ref()));
             d.present(Some(w.widget()));
         });
     }

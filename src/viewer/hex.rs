@@ -239,7 +239,7 @@ fn view(e: FileEntry, size: u64) -> gtk::Box {
     let go = gtk::Button::builder().label(t("Go")).css_classes(["flat"]).build();
     bar.append(&entry);
     bar.append(&go);
-    let hint = gtk::Label::builder().label(t("Decimal (4096) or hex (0x1000)")).xalign(0.0).css_classes(["dim-label", "caption"]).margin_start(16).margin_bottom(4).build();
+    let hint = gtk::Label::builder().label(t("Decimal (4096) or hex (0x1000)")).xalign(0.0).wrap(true).css_classes(["dim-label", "caption"]).margin_start(16).margin_end(16).margin_bottom(4).build();
     let jump = {
         let (entry, list) = (entry.clone(), list.clone());
         Rc::new(move || {
