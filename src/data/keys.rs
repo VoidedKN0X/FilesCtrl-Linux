@@ -61,7 +61,7 @@ pub fn get(kind: &'static str, create: bool) -> Result<Option<[u8; 32]>, ()> {
 
 fn get_or_make(create: bool, ask: impl Fn(Secret) -> Result<Option<Vec<u8>>, ()>, label: &str) -> Result<Option<[u8; 32]>, ()> {
     let read = |b: Vec<u8>| std::str::from_utf8(&b).ok().and_then(unb64).and_then(|b| <[u8; 32]>::try_from(b.as_slice()).ok());
-    if let Some(b) = ask(Secret::Get)? {
+    if let Some(b) = ask(Secret::GetKey)? {
         return Ok(read(b));
     }
     if !create {
@@ -71,7 +71,7 @@ fn get_or_make(create: bool, ask: impl Fn(Secret) -> Result<Option<Vec<u8>>, ()>
     rand::thread_rng().fill_bytes(&mut k);
     ask(Secret::PutNew { label: label.to_string(), value: b64(&k).into_bytes() })?;
     // Only used once it's safely in the keyring.
-    match ask(Secret::Get)?.and_then(read) {
+    match ask(Secret::GetKey)?.and_then(read) {
         Some(back) if back == k => Ok(Some(k)),
         _ => Err(()),
     }
@@ -151,7 +151,7 @@ mod tests {
             }
             let mut item = self.item.borrow_mut();
             match what {
-                Secret::Get => return Ok(item.clone()),
+                Secret::Get | Secret::GetKey => return Ok(item.clone()),
                 Secret::Put { value, .. } => *item = Some(value),
                 Secret::PutNew { value, .. } => *item = Some(item.take().unwrap_or(value)),
                 Secret::Delete => *item = None,
