@@ -96,6 +96,13 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.31" date="2026-12-29">
+      <description>
+        <p>Holding a file that is only half in sight at the edge of the list, or holding between two files in the grid, selects it. Before, the file opened.</p>
+        <p>With large text the properties of a file were wider than the screen and the close button was out of sight.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/FilesCtrl-Linux/releases/tag/v1.0.31</url>
+    </release>
     <release version="1.0.30" date="2026-12-28">
       <description>
         <p>Opening an archive on a server (WebDAV, SMB, FTP) no longer stops the window. Before, it could stand still until the server had answered, and with a bookmark into such an archive FilesCtrl didn't open at all. Now you see the page at once with its progress, Back works, and when the server doesn't answer it says so. (Found and checked on a PC with a made-up server.)</p>

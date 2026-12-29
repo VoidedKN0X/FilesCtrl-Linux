@@ -4,6 +4,22 @@ What changed in each release of FilesCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FilesCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.31 (2026-12-29)
+
+Holding a file that is only half in sight at the edge of the list, or holding between two files in the grid, selects it. Before, the file opened.
+
+**Better:** more room for your files with the phone on its side: the big folder name goes away there, the path stays.
+
+**Better:** the text in an empty folder stands above the bar at the bottom, and long menus scroll to their last line when they are higher than the window.
+
+**Fixed:** with large text the properties of a file were wider than the screen and the close button was out of sight.
+
+**Better:** when you turn the phone while typing, or the keyboard opens, the field you type in stays in sight and you go on typing in it, also in questions such as "New folder".
+
+Checked on a Fairphone 6 with made-up files and a test build of the same code: update from 1.0.30 with a PIN, a wrong PIN refused, holding a file at the lower edge and between two files in the grid, copying, large text. The rest was checked on a PC with the phone's system, also deleting, moving and copying several files, and a folder with 5000 files. Not tried: turning the phone itself, a real finger, and network places with this version.
+
+Not perfect yet: while a folder changes several times a second, holding a file in it does nothing.
+
 ## v1.0.30 (2026-12-28)
 
 opening an archive on a server (WebDAV, SMB, FTP) no longer stops the window. Before, it could stand still until the server had answered, and with a bookmark into such an archive FilesCtrl didn't open at all. Now you see the page at once with its progress, Back works, and when the server doesn't answer it says so. (Found and checked on a PC with a made-up server.)
