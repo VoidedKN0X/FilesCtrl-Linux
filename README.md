@@ -173,7 +173,11 @@ the release notes, and check where it was built with the [GitHub CLI](https://cl
 
 ## Privacy
 
-FilesCtrl has no server of its own and no analytics. It only talks to the servers and services you set up or that the app is for, and sends your data, sign-ins and keys nowhere else.
+FilesCtrl has no server of its own and no analytics. It only talks to:
+
+- **the network locations you add** (NFS, SMB, SFTP, FTP/FTPS and WebDAV servers)
+
+Nothing else is contacted. The links on the You page and the links you tap open in your browser.
 
 ## Security
 
