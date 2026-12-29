@@ -312,7 +312,8 @@ fn show(tv: &adw::ToolbarView, bar: &crate::ui::widgets::BackBar, doc: Arc<Mutex
     let (st, v2) = (start.clone(), v.clone());
     pinch.connect_begin(move |_, _| st.set(v2.zoom.get()));
     pinch.connect_scale_changed(move |_, scale| v.set_zoom(start.get() * scale, None));
-    sc.add_controller(pinch);
+    sc.add_controller(pinch.clone());
+    crate::ui::pinch::in_scroller(&sc, &pinch);
     tv.set_content(Some(&sc));
 }
 

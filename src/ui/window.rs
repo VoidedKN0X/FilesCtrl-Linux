@@ -137,6 +137,7 @@ impl Window {
         let win = adw::ApplicationWindow::builder().application(app).title("FilesCtrl").default_width(400).default_height(800).width_request(360).height_request(120).build();
         crate::ui::calm::dialogs(&win);
         crate::ui::inview::pages(&win);
+        crate::ui::touchtext::install(&win);
         crate::ui::cover::install(&win, &toasts);
         // Closed screens and dialogs are freed (release.rs).
         crate::ui::release::watch(&win, &nav);

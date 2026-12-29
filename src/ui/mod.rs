@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
+pub mod pinch;
+pub mod aside;
 pub mod actions;
 pub mod calm;
 pub mod inview;
@@ -27,6 +29,7 @@ pub mod settings;
 pub mod sync;
 pub mod tabs;
 pub mod testhooks;
+pub mod touchtext;
 pub mod transfers;
 pub mod util;
 pub mod widgets;

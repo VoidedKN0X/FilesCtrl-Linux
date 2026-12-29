@@ -1272,8 +1272,10 @@ impl Browser {
         }
         self.close_deep();
         self.space.set(None);
-        self.store.remove_all();
+        // Nothing of the folder before stays under the new title while this one loads.
+        self.entries.borrow_mut().clear();
         self.load(false);
+        self.refresh_view();
         if let Some(f) = self.on_location.borrow().clone() {
             f();
         }

@@ -48,6 +48,12 @@ pub fn open(win: &Window, entries: Vec<FileEntry>, index: usize) {
     root.add_css_class("viewer");
     let carousel = adw::Carousel::builder().allow_long_swipes(false).allow_scroll_wheel(true).hexpand(true).vexpand(true).build();
     root.set_child(Some(&carousel));
+    let c = carousel.downgrade();
+    crate::ui::pinch::edge(&root, move |on| {
+        if let Some(c) = c.upgrade() {
+            c.set_interactive(on && !c.has_css_class("zoomed"));
+        }
+    });
     let slides: Rc<RefCell<Vec<Rc<Slide>>>> = Rc::new(RefCell::new(vec![]));
 
     // Top bar: back, name and position.
@@ -129,7 +135,11 @@ pub fn open(win: &Window, entries: Vec<FileEntry>, index: usize) {
         let tg = toggle.clone();
         zoom.connect_tap(move || tg());
         let c = carousel.clone();
-        zoom.connect_zoom(move |scale| c.set_interactive(scale <= 1.01));
+        zoom.connect_zoom(move |scale| {
+            let whole = scale <= 1.01;
+            c.set_interactive(whole);
+            if whole { c.remove_css_class("zoomed") } else { c.add_css_class("zoomed") }
+        });
         carousel.append(&overlay);
         slides.borrow_mut().push(sl);
     }

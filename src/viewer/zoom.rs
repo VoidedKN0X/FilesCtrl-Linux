@@ -198,7 +198,7 @@ impl ZoomView {
             }
             w.zoom_to(target, g.bounding_box_center());
         });
-        self.add_controller(zoom);
+        self.add_controller(zoom.clone());
 
         let drag = gtk::GestureDrag::new();
         let moving = std::rc::Rc::new(std::cell::Cell::new(false));
@@ -209,10 +209,16 @@ impl ZoomView {
             w.imp().pan_start.set(w.imp().off.get());
         });
         let w = self.downgrade();
+        let z = zoom.downgrade();
         drag.connect_drag_update(move |g, dx, dy| {
             let Some(w) = w.upgrade() else { return };
-            if w.imp().scale.get() <= 1.0 {
-                g.set_state(gtk::EventSequenceState::Denied);
+            if z.upgrade().is_some_and(|z| crate::ui::pinch::both(&z)) {
+                // The finger that stays moves it on from here.
+                let (x, y) = w.imp().off.get();
+                w.imp().pan_start.set((x - dx, y - dy));
+                return;
+            }
+            if w.imp().scale.get() <= 1.0 || crate::ui::aside::from_edge(g) {
                 return;
             }
             // Ours once the finger really moves (before the pages would turn): claimed at the first touch, a tap or
@@ -227,7 +233,8 @@ impl ZoomView {
             w.clamp_offset();
             w.queue_draw();
         });
-        self.add_controller(drag);
+        self.add_controller(drag.clone());
+        crate::ui::pinch::with_pan(&zoom, &drag);
 
         let click = gtk::GestureClick::new();
         let w = self.downgrade();
