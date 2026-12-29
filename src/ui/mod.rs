@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 pub mod actions;
+pub mod calm;
+pub mod inview;
+pub mod menus;
+pub mod room;
 pub mod analyser;
 pub mod batch;
 // Only for the ring's glow radius (glow.rs): FilesCtrl's tab bar isn't blurred, as on Android.

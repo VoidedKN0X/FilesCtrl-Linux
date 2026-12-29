@@ -215,6 +215,8 @@ pub struct Browser {
     subtitle: gtk::Label,
     title: gtk::Label,
     head: gtk::Box,
+    /// The window is low (the phone on its side): the list needs the room of the big folder name, the path below still says it.
+    low: Cell<bool>,
     pub tab_strip: gtk::Box,
     crumbs: gtk::Box,
     crumbs_sc: gtk::ScrolledWindow,
@@ -315,7 +317,7 @@ impl Browser {
         deep_box.append(&gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).child(&deep_list).build());
         let msg_box = vbox(0);
         msg_box.set_vexpand(true);
-        let stack = gtk::Stack::builder().vexpand(true).build();
+        let stack = gtk::Stack::builder().vexpand(true).vhomogeneous(false).build();
         stack.add_named(&list_sc, Some("list"));
         stack.add_named(&grid_sc, Some("grid"));
         stack.add_named(&deep_box, Some("deep"));
@@ -331,6 +333,7 @@ impl Browser {
         let dial = gtk::Revealer::builder().transition_type(gtk::RevealerTransitionType::SlideUp).build();
         fab.append(&dial);
         overlay.add_overlay(&fab);
+        crate::ui::room::bar(win.widget(), &fab);
         let paste_bar = hbox(10);
         paste_bar.add_css_class("paste-bar");
         paste_bar.set_valign(gtk::Align::End);
@@ -374,6 +377,7 @@ impl Browser {
             subtitle,
             title,
             head,
+            low: Cell::new(false),
             tab_strip,
             crumbs,
             crumbs_sc,
@@ -404,7 +408,43 @@ impl Browser {
         Rc::downgrade(self)
     }
 
+    fn show_head(&self) {
+        self.head.set_visible(!self.search_open.get() && !self.low.get());
+    }
+
+    /// Follows the window's height. (No Breakpoint: a switch takes the focus out of the search field.)
+    fn follow_height(self: &Rc<Self>) {
+        let layout: Rc<RefCell<Option<(gtk::gdk::Surface, glib::SignalHandlerId)>>> = Rc::default();
+        let (w, l) = (self.weak(), layout.clone());
+        self.root.connect_realize(move |r| {
+            let Some(s) = r.native().and_then(|n| n.surface()) else { return };
+            let w = w.clone();
+            let set = move |height: i32| {
+                let Some(b) = w.upgrade() else { return };
+                let low = height > 0 && height < 480;
+                if b.low.replace(low) != low {
+                    let w = b.weak();
+                    // (Not while the window is being laid out.)
+                    glib::idle_add_local_once(move || {
+                        if let Some(b) = w.upgrade() {
+                            b.show_head();
+                        }
+                    });
+                }
+            };
+            set(s.height());
+            let id = s.connect_layout(move |_, _, height| set(height));
+            *l.borrow_mut() = Some((s, id));
+        });
+        self.root.connect_unrealize(move |_| {
+            if let Some((s, id)) = layout.borrow_mut().take() {
+                s.disconnect(id);
+            }
+        });
+    }
+
     fn build(self: &Rc<Self>, search_row: &gtk::Box, deep_list: &gtk::ListView) {
+        self.follow_height();
         let w = self.weak();
         self.back_btn.connect_clicked(move |_| {
             if let Some(b) = w.upgrade() {
@@ -667,6 +707,7 @@ impl Browser {
             let menu = gtk::Button::builder().icon_name("view-more-symbolic").tooltip_text(t("Options")).css_classes(["flat", "row-menu"]).valign(gtk::Align::Center).build();
             row.append(&menu);
             li.set_child(Some(&row));
+            li.set_selectable(false);
             // The list item only weakly: it holds the row, so the row's handlers holding it kept
             // every row ever made (list items are made anew as folders are opened again).
             let (w2, li2) = (w.clone(), li.downgrade());
@@ -676,17 +717,13 @@ impl Browser {
                 }
             });
             // Long-press (or a tap on the icon) selects.
-            let lp = gtk::GestureLongPress::new();
             let (w2, li2) = (w.clone(), li.downgrade());
-            lp.connect_pressed(move |g, _, _| {
-                crate::haptic::haptic(crate::app_id(), crate::haptic::FIRM);
-                if let (Some(b), Some(e)) = (w2.upgrade(), li2.upgrade().and_then(|l| l.item()).and_then(|o| entry_of(&o))) {
-                    g.set_state(gtk::EventSequenceState::Claimed);
+            crate::ui::widgets::on_hold(&row, move || li2.upgrade().and_then(|l| l.item()).and_then(|o| entry_of(&o)), move |e| {
+                if let Some(b) = w2.upgrade() {
                     b.suppress_activate.set(glib::monotonic_time());
                     b.toggle(&e);
                 }
             });
-            row.add_controller(lp);
             let tap = gtk::GestureClick::new();
             let (w2, li2) = (w.clone(), li.downgrade());
             tap.connect_released(move |g, _, _, _| {
@@ -717,11 +754,12 @@ impl Browser {
         view.set_model(Some(&gtk::NoSelection::new(Some(store.clone()))));
         let w = self.weak();
         let st = store.clone();
-        view.connect_activate(move |_, pos| {
+        view.connect_activate(move |v, pos| {
             let Some(b) = w.upgrade() else { return };
             if glib::monotonic_time() - b.suppress_activate.get() < 600_000 {
                 return;
             }
+            v.scroll_to(pos, gtk::ListScrollFlags::FOCUS, None);
             let Some(e) = st.item(pos).and_then(|o| entry_of(&o)) else { return };
             if b.has_selection() {
                 b.toggle(&e);
@@ -753,17 +791,14 @@ impl Browser {
             let size = gtk::Label::builder().css_classes(["file-meta"]).build();
             card.append(&size);
             li.set_child(Some(&card));
-            let lp = gtk::GestureLongPress::new();
+            li.set_selectable(false);
             let (w2, li2) = (w.clone(), li.downgrade());
-            lp.connect_pressed(move |g, _, _| {
-                crate::haptic::haptic(crate::app_id(), crate::haptic::FIRM);
-                if let (Some(b), Some(e)) = (w2.upgrade(), li2.upgrade().and_then(|l| l.item()).and_then(|o| entry_of(&o))) {
-                    g.set_state(gtk::EventSequenceState::Claimed);
+            crate::ui::widgets::on_hold(&card, move || li2.upgrade().and_then(|l| l.item()).and_then(|o| entry_of(&o)), move |e| {
+                if let Some(b) = w2.upgrade() {
                     b.suppress_activate.set(glib::monotonic_time());
                     b.toggle(&e);
                 }
             });
-            card.add_controller(lp);
             // A right click (or two-finger tap) opens the item's menu.
             let rc = gtk::GestureClick::builder().button(3).build();
             let (w2, li2) = (w.clone(), li.downgrade());
@@ -794,11 +829,12 @@ impl Browser {
         self.grid.set_model(Some(&gtk::NoSelection::new(Some(self.store.clone()))));
         let w = self.weak();
         let st = self.store.clone();
-        self.grid.connect_activate(move |_, pos| {
+        self.grid.connect_activate(move |g, pos| {
             let Some(b) = w.upgrade() else { return };
             if glib::monotonic_time() - b.suppress_activate.get() < 600_000 {
                 return;
             }
+            g.scroll_to(pos, gtk::ListScrollFlags::FOCUS, None);
             let Some(e) = st.item(pos).and_then(|o| entry_of(&o)) else { return };
             if b.has_selection() {
                 b.toggle(&e);
@@ -1057,7 +1093,7 @@ impl Browser {
         } else {
             self.bar_stack.set_visible_child_name("normal");
         }
-        self.head.set_visible(!self.search_open.get());
+        self.show_head();
         // Back: there is somewhere to go back to.
         self.back_btn.set_visible(!self.history.borrow().is_empty() || self.can_go_up() || self.location() != Location::local(local::home()));
         // In dual pane the right pane leaves the wordmark and profile to the left one.
@@ -1204,6 +1240,7 @@ impl Browser {
         // Everything at the bottom floats above the tab bar and the paste card.
         let pasting = !clipboard().0.is_empty();
         self.fab.set_margin_bottom(if pasting { 88 + 76 } else { 88 });
+        self.msg_box.set_margin_bottom(if pasting { 76 + 76 } else { 76 });
     }
 
     // ---------- Navigation ----------

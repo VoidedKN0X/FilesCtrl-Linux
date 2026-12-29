@@ -352,8 +352,8 @@ pub fn properties(win: &Window, e: FileEntry, on_changed: Rc<dyn Fn()>) {
         if e.uid >= 0 {
             lb2.append(&prop_row(t("Owner"), &f("uid {uid} · gid {gid}", &[("uid", &e.uid), ("gid", &e.gid)]), true));
         }
-        let buttons = hbox(8);
-        buttons.set_halign(gtk::Align::End);
+        // (On a second line when they don't fit on one: with large text the sheet was wider than the screen.)
+        let buttons = adw::WrapBox::builder().child_spacing(8).line_spacing(4).align(1.0).build();
         if !e.is_dir {
             let (w3, e5) = (w.clone(), e.clone());
             buttons.append(&flat(t("Checksums"), move |_| crate::ui::checksum::open(&w3, &e5)));

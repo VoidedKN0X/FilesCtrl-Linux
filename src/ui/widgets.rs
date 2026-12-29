@@ -409,15 +409,14 @@ pub fn popup_menu(anchor: &impl IsA<gtk::Widget>, items: Vec<Option<MenuItem>>) 
         });
         b.append(&btn);
     }
-    let sc = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).max_content_height(520).child(&b).build();
     // Large text: a menu wider than the window gets the window's width and its longer lines wrap.
     let room = anchor.root().map(|r| r.width() - 28).unwrap_or(0);
     if room > 0 && b.measure(gtk::Orientation::Horizontal, -1).1 > room {
         labels.iter().for_each(|l| l.set_wrap(true));
         b.set_width_request(room);
     }
-    pop.set_child(Some(&sc));
     pop.set_parent(anchor);
+    crate::ui::menus::fill(&pop, &b);
     pop.connect_closed(|p| {
         let p = p.clone();
         glib::idle_add_local_once(move || {
@@ -548,4 +547,38 @@ pub fn wrap_check(c: &gtk::CheckButton) {
         l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
         l.set_xalign(0.0);
     }
+}
+
+/// A long press on the list item that shows [child] runs [held] for [which] (asked at the press). It listens on the item itself, so also in the space
+/// between two rows, where holding used to open the row. And a press doesn't take the focus yet, only when it has counted:
+/// else a file that is half in sight comes wholly into it, that move ends the long press, and letting go opens it.
+pub fn on_hold<T: 'static>(child: &impl IsA<gtk::Widget>, which: impl Fn() -> Option<T> + 'static, held: impl Fn(T) + 'static) {
+    let hold = gtk::GestureLongPress::new();
+    let held = std::rc::Rc::new(held);
+    hold.connect_pressed(move |g, _, _| {
+        crate::haptic::haptic(crate::app_id(), crate::haptic::FIRM);
+        g.set_state(gtk::EventSequenceState::Claimed);
+        if let Some(item) = g.widget() {
+            item.grab_focus();
+        }
+        // Not from here: [held] fills the items anew, which takes this gesture away.
+        if let Some(it) = which() {
+            let held = held.clone();
+            glib::idle_add_local_once(move || held(it));
+        }
+    });
+    // An item outlives what it shows (a new factory), so the gesture comes and goes with the child.
+    let h = hold.clone();
+    child.as_ref().connect_unrealize(move |_| {
+        if let Some(item) = h.widget() {
+            item.remove_controller(&h);
+        }
+    });
+    // (Once the child is shown: the item can't be asked for while the factory is still making or filling it.)
+    child.as_ref().connect_map(move |c| {
+        if let (Some(item), None) = (c.parent(), hold.widget()) {
+            item.set_focus_on_click(false);
+            item.add_controller(hold.clone());
+        }
+    });
 }

@@ -92,7 +92,8 @@ pub fn current_tab() -> Option<String> {
 }
 
 pub fn page(win: &Window) -> adw::NavigationPage {
-    let stack = adw::ViewStack::new();
+    // (Each tab as high as it needs to be, not as the highest of them: with the keyboard open there is little height.)
+    let stack = adw::ViewStack::builder().vhomogeneous(false).build();
     let files = crate::ui::tabs::files_view(win);
     stack.add_titled_with_icon(&files, Some("files"), t("Files"), "folder-symbolic");
     let places = crate::ui::places::view(win);
@@ -103,6 +104,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     // It floats over the page in its 42% bar tone, unblurred: Android FilesCtrl's screens aren't an
     // islandSource, so its islandBar is the plain see-through fill (Island.kt).
     overlay.add_overlay(&bar);
+    crate::ui::room::bar(win.widget(), &bar);
     // Wide windows (landscape, tablets): two panes when dual pane is on.
     let wide = adw::Breakpoint::new(adw::BreakpointCondition::new_length(adw::BreakpointConditionLengthType::MinWidth, 600.0, adw::LengthUnit::Sp));
     wide.connect_apply(|_| crate::ui::tabs::set_wide(true));
