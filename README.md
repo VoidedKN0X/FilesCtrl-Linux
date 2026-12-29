@@ -5,9 +5,9 @@
 **A file manager that opens your network shares, for postmarketOS / Phosh.**
 
 The Linux port of [FilesCtrl](https://github.com/VoidedKN0X/FilesCtrl) for Android: the same app,
-written natively in Rust with GTK 4 and libadwaita (no emulation, no web view). A high-contrast file
-manager with network storage built in: **NFS, SMB, SFTP, FTP/FTPS and WebDAV**, archives opened like
-folders, Cryptomator vaults, one-way sync and a storage analyser.
+written natively in Rust with GTK 4 and libadwaita (no emulation, no web view). A file manager with
+network storage built in: **NFS, SMB, SFTP, FTP/FTPS and WebDAV**, archives opened like folders,
+Cryptomator vaults, one-way sync and a storage analyser.
 
 Part of the Ctrl series by VKNXWorks.
 
@@ -63,16 +63,17 @@ Part of the Ctrl series by VKNXWorks.
   with optional AES-256 passwords (ZIP and 7z). APKs, e-books, office files and other zip-based files can be
   browsed from their menu
 - **Cryptomator vaults:** open a [Cryptomator](https://cryptomator.org) vault (format 8, made with
-  Cryptomator 1.6 or newer) wherever it is, on your phone or on any server, with its password. Browse it,
-  open, view and edit files, copy in and out, create folders, rename and delete like in any folder;
+  Cryptomator 1.6 or newer) wherever it is, on your phone or on any server, with its password. Browse
+  it, open, view and edit files, copy in and out, create folders, rename and delete like in any folder;
   everything is encrypted and decrypted on the fly. The password is checked on the phone (scrypt); the
-  keys stay in memory only while the vault is unlocked and are wiped when you lock it, when FilesCtrl's app
-  lock locks, and after FilesCtrl has been in the background for the time chosen in Settings (5 minutes by
-  default). *Remember the password on this phone* saves it encrypted (keyring, and the app lock's key while
-  the lock is on). Nothing decrypted is written outside the vault: pictures are decrypted in memory, there
-  are no thumbnails for vault files, and tabs inside a vault are remembered as the folder the vault is in.
-  A vault file opened in another app is a temporary decrypted copy in FilesCtrl's cache, read-only, deleted when the vault locks or FilesCtrl quits. FilesCtrl uses its own implementation of Cryptomator's published file format and is not made by or
-  affiliated with Skymatic
+  keys stay in memory only while the vault is unlocked and are wiped when you lock it, when FilesCtrl's
+  app lock locks, and after FilesCtrl has been in the background for the time chosen in Settings (5
+  minutes by default). *Remember the password on this phone* saves it encrypted (keyring, and the app
+  lock's key while the lock is on). Nothing decrypted is written outside the vault: pictures are
+  decrypted in memory, there are no thumbnails for vault files, and tabs inside a vault are remembered
+  as the folder the vault is in. A vault file opened in another app is a temporary decrypted copy in
+  FilesCtrl's cache, read-only, deleted when the vault locks or FilesCtrl quits. FilesCtrl uses its own
+  implementation of Cryptomator's published file format and is not made by or affiliated with Skymatic
 - **Tabs**, restored when you open FilesCtrl again (after FilesCtrl was closed on a server it starts on the
   phone's storage instead of reconnecting), and **dual pane** in landscape and on wide screens: two folders
   side by side, with copy and move from one to the other in one tap
@@ -116,14 +117,17 @@ Part of the Ctrl series by VKNXWorks.
   phone's password) erases everything FilesCtrl keeps and turns the lock off last, also when it is cut off
   halfway; your files are never touched
 - **English, Dutch, French and German**, following the phone's language
-- **Ctrl Tonal look**, as in FilesCtrl 1.21 for Android: every screen built from deep tones of one colour
-  family (soft light ones in light mode), cards and settings lists as solid rounded blocks one tone above
-  the background with icons in small tiles, the storage ring on Places, and the floating pill tab bar
-  (see-through in the bar tone, unblurred as on Android; the selected tab on a soft accent pill with its name). Dark and light
-  follow Phosh's dark-style setting or your choice (System, Light, Dark, Black). **Colour from wallpaper**
-  (on by default) takes the tones from the phone's accent colour, otherwise from FilesCtrl's sky blue;
-  **Reduce transparency** makes the tab bar solid. Switches tick through feedbackd. The system fonts only
-  (the phone's monospace font for sizes, paths and labels)
+- **Ctrl Tonal look**, as in FilesCtrl for Android: every screen built from deep tones of one colour
+  family (soft light ones in light mode), cards and settings lists as solid rounded blocks one tone
+  above the background with icons in small tiles, the storage ring on Places, and the floating pill tab
+  bar (see-through in the bar tone, unblurred as on Android; the selected tab on a soft accent pill with
+  its name). Dark and light follow Phosh's dark-style setting or your choice (System, Light, Dark,
+  Black). **Colour from wallpaper** (on by default) takes the tones from the phone's accent colour,
+  otherwise from FilesCtrl's sky blue; **Reduce transparency** makes the tab bar solid. The system fonts
+  only (the phone's monospace font for sizes, paths and labels)
+- **Short vibrations** when you switch tabs, flip a switch or type your PIN; a firmer one when you hold
+  a file or folder, and after a wrong PIN. They follow the phone's own feedback setting (feedbackd): on
+  silent nothing vibrates. The app has no switch of its own for them.
 - **A hidden easter egg**: a folder called "secret" gets a wiggling padlock
 
 ## Install
@@ -183,24 +187,23 @@ running operations keep the app alive and the phone awake by themselves. **Hide 
 **Hide in recent apps**: Wayland compositors give apps no way to keep their window out of screenshots or
 the app switcher, so those switches are left out (a settings file from Android that has them on is still
 restored). **Your servers in the system file picker** (Android's DocumentsProvider): Linux apps ask for
-files through the desktop portal, whose backend belongs to the desktop, so FilesCtrl adds your servers as
-GTK file chooser bookmarks instead, and SMB/FTP/WebDAV files open in other apps through gvfs. **The share
-sheet** doesn't exist on Phosh: *Share* opens the "Open with" chooser for one file and puts several on the
-clipboard as files, and *Save to FilesCtrl* is an "Open with" entry. **Home screen shortcuts** become
-app-grid entries, and the long-press shortcuts on the app icon become desktop entry actions. **SMB signing
-and encryption switches** aren't shown: gvfs's SMB client (Samba) negotiates signing and encryption with
-the server itself and can't be told per server, so the server form says that instead of showing switches
-that do nothing (a server's values from an Android backup are kept and go back into the next backup). **NFS 4.2** connects as NFSv4 (libnfs has no minor
-version choice). **The phone's screen lock for "Forgot PIN?"**: there is no API for apps to ask for it, so
-it asks for the phone's password. **Android's Keystore** maps to the keyring (gnome-keyring). **Per-app
-language** is an Android setting; FilesCtrl follows the phone's language. **Installing APKs** you tap
-isn't possible on Linux: they open like any other zip-based file. **Colour from wallpaper**: Phosh
-offers apps no wallpaper colours (Material You), so FilesCtrl works its tones out from the accent colour
-chosen in the phone's settings (libadwaita's system accent) the same way Android does from its own
-colour. **The app icon** is the Android one on its dark tile: a desktop icon can't switch between the
-light and dark tile with the theme, and Phosh has no themed (monochrome) icons. **The Fonts row** in
-About is left out: since 1.21 FilesCtrl bundles no fonts on either system, and the Android row still names
-fonts it no longer ships.
+files through the desktop portal, whose backend belongs to the desktop, so FilesCtrl adds your servers
+as GTK file chooser bookmarks instead, and SMB/FTP/WebDAV files open in other apps through gvfs. **The
+share sheet** doesn't exist on Phosh: *Share* opens the "Open with" chooser for one file and puts
+several on the clipboard as files, and *Save to FilesCtrl* is an "Open with" entry. **Home screen
+shortcuts** become app-grid entries, and the long-press shortcuts on the app icon become desktop entry
+actions. **SMB signing and encryption switches** aren't shown: gvfs's SMB client (Samba) negotiates
+signing and encryption with the server itself and can't be told per server, so the server form says that
+instead of showing switches that do nothing (a server's values from an Android backup are kept and go
+back into the next backup). **NFS 4.2** connects as NFSv4 (libnfs has no minor version choice). **The
+phone's screen lock for "Forgot PIN?"**: there is no API for apps to ask for it, so it asks for the
+phone's password. **Android's Keystore** maps to the keyring (gnome-keyring). **Per-app language** is an
+Android setting; FilesCtrl follows the phone's language. **Installing APKs** you tap isn't possible on
+Linux: they open like any other zip-based file. **Colour from wallpaper**: Phosh offers apps no
+wallpaper colours (Material You), so FilesCtrl works its tones out from the accent colour chosen in the
+phone's settings (libadwaita's system accent) the same way Android does from its own colour. **The app
+icon** is the Android one on its dark tile: a desktop icon can't switch between the light and dark tile
+with the theme, and Phosh has no themed (monochrome) icons.
 
 ## Development
 
