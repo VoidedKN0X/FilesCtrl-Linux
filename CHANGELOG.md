@@ -4,6 +4,20 @@ What changed in each release of FilesCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FilesCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.32 (2026-12-29)
+
+with two fingers a picture or PDF you had already moved with one finger can be zoomed. Before, the second finger did nothing when it came later, and the page could stay hanging to the side until you touched the screen again.
+
+**Fixed:** while a slow place or a large archive opens, the list is empty under the progress bar. Before, the files of the folder you came from stayed there under the new name.
+
+**Fixed:** swiping from the left edge of the screen always closes a picture or PDF, also when it isn't the first one or when it is zoomed.
+
+**Fixed:** the window with the checksums scrolls when your finger starts on a checksum. Before, it marked the text instead. With a mouse you can still mark it.
+
+Checked on a PC with the phone's system and a stand-in for a finger: zooming, moving and closing pictures and PDFs, a large archive, the checksums with large text, copying, moving, deleting and extracting. On a Fairphone 6: updated over 1.0.31 with an app PIN, a picture and a PDF with a stand-in for a mouse, and large text. Not tried: a real finger on the screen, and turning the phone itself.
+
+Not perfect yet: while a folder changes several times a second, holding a file in it does nothing.
+
 ## v1.0.31 (2026-12-29)
 
 Holding a file that is only half in sight at the edge of the list, or holding between two files in the grid, selects it. Before, the file opened.
