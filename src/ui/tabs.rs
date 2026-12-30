@@ -65,10 +65,10 @@ pub fn tab_count(b: &B) -> usize {
     pane_of(b).map(|p| p.tabs.borrow().len()).unwrap_or(1)
 }
 
-/// The tab on screen in the pane last touched (Places, shortcuts and "Open" act on it).
+/// The tab on screen in the pane last touched, which is the one that shows when there is room for one (Places, shortcuts and "Open" act on it).
 pub fn focused() -> Option<B> {
     let s = state()?;
-    let p = if dual_on() && s.focused_right.get() { &s.right } else { &s.left };
+    let p = if s.focused_right.get() { &s.right } else { &s.left };
     p.tabs.borrow().get(p.active.get()).cloned()
 }
 
@@ -354,7 +354,6 @@ pub fn files_view(win: &Window) -> gtk::Widget {
     restore(win, &left, &snap.left, snap.left_active);
     restore(win, &right, &snap.right, snap.right_active);
     s.focused_right.set(snap.focused_right);
-    show(&left);
     layout();
     events::on(Event::Settings, &files, |_| layout());
     files.upcast()
@@ -371,10 +370,14 @@ pub fn set_wide(on: bool) {
 fn layout() {
     let Some(s) = state() else { return };
     let dual = dual_on();
-    s.right.stack.set_visible(dual);
     s.sep.set_visible(dual);
-    if dual {
-        show(&s.right);
+    // (Room for one: the half you worked in, also after the phone was turned.)
+    for p in [&s.left, &s.right] {
+        let shows = dual || s.focused_right.get() == p.right;
+        p.stack.set_visible(shows);
+        if shows {
+            show(p);
+        }
     }
     refresh_strips(&s.left);
     refresh_strips(&s.right);

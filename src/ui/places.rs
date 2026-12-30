@@ -348,7 +348,7 @@ fn build(win: &Window, col: &gtk::Box) {
         let card = vbox(14);
         card.add_css_class("hero-card");
         let top = hbox(8);
-        let l = gtk::Label::builder().label(format!("{} · {}", t("Storage"), primary.label)).xalign(0.0).hexpand(true).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["ctrl-label", "strong"]).build();
+        let l = gtk::Label::builder().label(format!("{} · {}", t("Storage"), primary.label)).xalign(0.0).hexpand(true).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["ctrl-label", "strong"]).build();
         top.append(&l);
         let trailing = gtk::Label::builder().css_classes(["ctrl-label", "strong"]).build();
         top.append(&trailing);
