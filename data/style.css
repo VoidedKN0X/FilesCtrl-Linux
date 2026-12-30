@@ -101,6 +101,8 @@ headerbar.places-top { padding: 10px 10px 4px 6px; min-height: 52px; background:
 .badge { background: var(--accent-bg-color); color: var(--accent-fg-color); border-radius: 999px; font-size: 7.5pt; font-weight: 700; min-width: 16px; min-height: 16px; padding: 0 4px; margin: 2px; }
 .selection-bar { background: var(--accent-bg-color); border-radius: 22px; min-height: 56px; padding: 0 6px; }
 .selection-bar, .selection-bar label, .selection-bar button { color: var(--accent-fg-color); }
+/* (Its menu is a child of the bar, but no part of it: in dark mode its words were black on black.) */
+.selection-bar popover, .selection-bar popover label, .selection-bar popover button { color: var(--popover-fg-color); }
 .selection-count { font-family: monospace; font-weight: 600; font-size: 9.75pt; margin-left: 4px; }
 .ink-button { min-width: 42px; min-height: 42px; padding: 0; border-radius: 12px; }
 .folder-head { padding: 10px 20px 0 20px; }
