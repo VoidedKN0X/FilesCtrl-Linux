@@ -20,7 +20,7 @@ Tested on a Fairphone 6: updating over 1.0.35 with an app PIN, a wrong and a rig
 
 ## v1.0.35 (2026-12-30)
 
-with two folders side by side, the one you worked in is the one you see when you turn the phone upright. Before, it was always the left one.
+**Better:** with two folders side by side, the one you worked in is the one you see when you turn the phone upright. Before, it was always the left one.
 
 **Fixed:** a PIN typed while the phone asks for the keyring's password now says "Waiting for the keyring", and FilesCtrl opens by itself after the answer.
 
@@ -34,7 +34,7 @@ With the phone on its side, the page for your PIN goes back to its top after a w
 
 ## v1.0.33 (2026-12-30)
 
-a damaged JPEG XL picture, or a drawing made for it, could keep the phone's picture reader running and a processor core busy until you closed FilesCtrl. It happened as soon as such a file was in the list with a picture's name, such as photo.jpg. Every picture is checked before a reader starts now, on the phone, on servers and in archives and vaults. FilesCtrl doesn't show JPEG XL pictures at all any more and says so when you open one.
+**Fixed:** a damaged JPEG XL picture, or a drawing made for it, could keep the phone's picture reader running and a processor core busy until you closed FilesCtrl. It happened as soon as such a file was in the list with a picture's name, such as photo.jpg. Every picture is checked before a reader starts now, on the phone, on servers and in archives and vaults. FilesCtrl doesn't show JPEG XL pictures at all any more and says so when you open one.
 
 **Fixed:** at a large text size the page of a network location and the page where another app picks a file fit the screen. Before, they were wider than the screen.
 
@@ -102,17 +102,17 @@ When the first picture of a folder couldn't be shown, a damaged one for example,
 
 ## v1.0.26 (2026-12-27)
 
-A screen reader now says the name of the delete key on the PIN page. Until now it was the only key there without one.
+**Better:** A screen reader now says the name of the delete key on the PIN page. Until now it was the only key there without one.
 
 Checked on a PC with the phone's system: the key's name as a screen reader gets it, the PIN and the fingerprint with a stand-in reader. Checked on a Fairphone 6: the update keeps the PIN; a wrong PIN is refused. Not tried: a screen reader itself, a real finger.
 
 ## v1.0.25 (2026-12-26)
 
-in 1.0.24, when FilesCtrl locked in the split second after the right PIN while you turned the app lock off, the lock went off but the saved server passwords, private keys and remembered vault passwords could never be opened again and had to be typed in again; your files, vaults and list of servers were not touched. Now the app lock stays on then, and everything opens after the unlock. A server or vault password that is saved while the lock is being turned off stays readable too. When a finger is added to or removed from the phone, FilesCtrl asks for the PIN and turns fingerprint unlock off until you turn it on again. If you use the fingerprint: after this update FilesCtrl asks for the PIN once, then the finger works again. A message at the bottom wraps instead of being cut off. Checked on a Fairphone 6 and on a PC with the phone's system: the fault was seen there with a build of 1.0.24 that locks at exactly that moment. The fingerprint was tried with a stand-in for the reader, not with a real finger.
+**Fixed:** in 1.0.24, when FilesCtrl locked in the split second after the right PIN while you turned the app lock off, the lock went off but the saved server passwords, private keys and remembered vault passwords could never be opened again and had to be typed in again; your files, vaults and list of servers were not touched. Now the app lock stays on then, and everything opens after the unlock. A server or vault password that is saved while the lock is being turned off stays readable too. When a finger is added to or removed from the phone, FilesCtrl asks for the PIN and turns fingerprint unlock off until you turn it on again. If you use the fingerprint: after this update FilesCtrl asks for the PIN once, then the finger works again. A message at the bottom wraps instead of being cut off. Checked on a Fairphone 6 and on a PC with the phone's system: the fault was seen there with a build of 1.0.24 that locks at exactly that moment. The fingerprint was tried with a stand-in for the reader, not with a real finger.
 
 ## v1.0.24 (2026-12-26)
 
-FilesCtrl now says so when a bookmark or a setting can't be saved, for example because the phone's storage is full. A bookmark that couldn't be removed stays in the list instead of coming back later. Turning on fingerprint unlock asks for your PIN first. Tried on the phone with test folders: a bookmark that couldn't be added or removed, a setting that couldn't be saved, and the update from 1.0.23 with a PIN. The fingerprint part was tried with a stand-in reader, not with a real finger.
+**Fixed:** FilesCtrl now says so when a bookmark or a setting can't be saved, for example because the phone's storage is full. A bookmark that couldn't be removed stays in the list instead of coming back later. Turning on fingerprint unlock asks for your PIN first. Tried on the phone with test folders: a bookmark that couldn't be added or removed, a setting that couldn't be saved, and the update from 1.0.23 with a PIN. The fingerprint part was tried with a stand-in reader, not with a real finger.
 
 ## v1.0.23 (2026-12-25)
 
