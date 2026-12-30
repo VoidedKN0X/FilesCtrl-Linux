@@ -281,6 +281,7 @@ impl Browser {
         search_row.add_css_class("browser-top");
         search_row.add_css_class("wide");
         let search_entry = gtk::SearchEntry::builder().placeholder_text(t("Filter, or search subfolders")).hexpand(true).build();
+        crate::ui::hint::fits(&search_entry);
         bar_stack.add_named(&search_row, Some("search"));
         root.append(&bar_stack);
         // The folder's name, with where it is above.
@@ -1558,9 +1559,23 @@ impl Browser {
                 }
             })),
             _ => actions.append(&pill_button(t("Retry"), move || {
-                if let Some(b) = w.upgrade() {
-                    b.load(false);
-                }
+                let Some(vfs) = w.upgrade().map(|b| b.location().vfs) else { return };
+                let w = w.clone();
+                rt::spawn_local(async move {
+                    // (The keyring may ask for its password once more, also after a "no": without it a saved password can't be
+                    // read. Not on the window's thread, which would stand still until it is typed.)
+                    rt::thread(move || {
+                        crate::data::guard::ask_again();
+                        crate::data::sealed::try_now();
+                        if let Some(id) = vfs.strip_prefix(registry::NET) {
+                            let _ = crate::data::servers::secret_unread(id);
+                        }
+                    })
+                    .await;
+                    if let Some(b) = w.upgrade() {
+                        b.load(false);
+                    }
+                });
             })),
         }
         if let Some(id) = loc.server_id().map(String::from) {

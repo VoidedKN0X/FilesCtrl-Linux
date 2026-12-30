@@ -6,8 +6,8 @@
 //! Each is 32 random bytes, made the first time and never replaced.
 
 use std::collections::HashMap;
-use std::sync::Mutex;
-use std::time::Duration;
+use std::sync::{Mutex, MutexGuard, TryLockError};
+use std::time::{Duration, Instant};
 
 use aes_gcm::aead::{Aead, KeyInit};
 use base64::Engine;
@@ -41,18 +41,50 @@ fn ask(kind: &'static str, what: Secret, wait: Duration) -> Result<Option<Vec<u8
 /// nobody sees, a stuck service) is given up on after this.
 const WAIT: Duration = Duration::from_secs(15);
 
+/// The same for a request made on this thread. Every step of one has its own limit in guard.rs (15 s for an answer, two
+/// minutes for the question about the keyring's password, so there is time to type it), and other threads need no more
+/// than that. The window's own thread stands still meanwhile: never longer than [WAIT].
+fn patience() -> Duration {
+    if on_main() { WAIT } else { 10 * WAIT }
+}
+
+fn on_main() -> bool {
+    std::thread::current().name() == Some("main")
+}
+
 static GETTING: Mutex<()> = Mutex::new(());
+
+/// The turn for a lookup. Another one may have it as long as the keyring's question is up. None: not in time.
+fn turn(until: Option<Instant>) -> Option<MutexGuard<'static, ()>> {
+    let Some(t) = until else { return Some(GETTING.lock().unwrap_or_else(|e| e.into_inner())) };
+    loop {
+        match GETTING.try_lock() {
+            Ok(g) => return Some(g),
+            Err(TryLockError::Poisoned(e)) => return Some(e.into_inner()),
+            Err(TryLockError::WouldBlock) if Instant::now() >= t => return None,
+            Err(TryLockError::WouldBlock) => std::thread::sleep(Duration::from_millis(20)),
+        }
+    }
+}
+
+fn cached(kind: &str) -> Option<[u8; 32]> {
+    CACHE.lock().ok()?.as_ref()?.get(kind).copied()
+}
 
 /// The key `kind`, made (and stored) the first time when `create`. Ok(None): the keyring answered
 /// and has none (or one that isn't a key). Err: it didn't answer; never taken for "none yet", as a
 /// new key would take the place of the one in use.
 pub fn get(kind: &'static str, create: bool) -> Result<Option<[u8; 32]>, ()> {
-    // One lookup at a time: two callers at once must not each make (and store) a key.
-    let _one_at_a_time = GETTING.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(k) = CACHE.lock().ok().and_then(|c| c.as_ref().and_then(|m| m.get(kind).copied())) {
+    if let Some(k) = cached(kind) {
         return Ok(Some(k));
     }
-    let key = get_or_make(create, |what| ask(kind, what, WAIT), &label(kind))?;
+    // One lookup at a time: two callers at once must not each make (and store) a key.
+    let _one_at_a_time = turn(on_main().then(|| Instant::now() + WAIT)).ok_or(())?;
+    // (Found by the one before, perhaps.)
+    if let Some(k) = cached(kind) {
+        return Ok(Some(k));
+    }
+    let key = get_or_make(create, |what| ask(kind, what, patience()), &label(kind))?;
     if let (Some(k), Ok(mut c)) = (key, CACHE.lock()) {
         c.get_or_insert_with(HashMap::new).insert(kind, k);
     }

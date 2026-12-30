@@ -174,7 +174,9 @@ impl At {
         // It waits for that, unless something else was asked for meanwhile. (The place was in the song before, when the
         // next one is in already: that one starts, as it would have in a moment.)
         let mut todo = s.todo();
-        if !todo.closed && todo.seek.is_none() && todo.fresh < k.turn && !ahead {
+        if !todo.closed && todo.fresh < k.turn && !ahead {
+            // (Another place asked for meanwhile is in what was opened again just as well.)
+            let k = todo.seek.take().unwrap_or(k);
             todo.seek = Some(Seek { waits: None, again: true, ..k });
         }
     }

@@ -75,7 +75,9 @@ struct Form {
 }
 
 fn entry_row(title: &str, text: &str) -> adw::EntryRow {
-    adw::EntryRow::builder().title(title).text(text).build()
+    let r = adw::EntryRow::builder().title(title).text(text).build();
+    crate::ui::hint::fits(&r);
+    r
 }
 
 fn digits(row: &adw::EntryRow, max: usize) {
@@ -451,7 +453,11 @@ pub fn open(win: &Window, id: Option<&str>) {
         login_group: group(None, Some(t("Saved encrypted on this phone."))),
         guest: adw::SwitchRow::builder().title(t("Guest")).active(b.guest).build(),
         username: entry_row(t("Username"), &b.username),
-        password: adw::PasswordEntryRow::builder().title(t("Password")).text(&b.password).build(),
+        password: {
+            let r = adw::PasswordEntryRow::builder().title(t("Password")).text(&b.password).build();
+            crate::ui::hint::fits(&r);
+            r
+        },
         key_row: adw::ActionRow::builder().title(t("No private key")).build(),
         key_remove: gtk::Button::builder().label(t("Remove")).css_classes(["flat"]).valign(gtk::Align::Center).build(),
         key_choose: gtk::Button::builder().label(t("Choose key")).css_classes(["outline-button", "small"]).valign(gtk::Align::Center).build(),

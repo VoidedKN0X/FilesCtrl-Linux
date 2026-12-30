@@ -101,6 +101,7 @@ fn show(win: &Window, content: &gtk::Box, hashes: Vec<String>) {
         })
         .collect();
     let entry = gtk::Entry::builder().placeholder_text(t("Paste a hash")).secondary_icon_name("edit-paste-symbolic").secondary_icon_tooltip_text(t("Paste")).build();
+    crate::ui::hint::fits(&entry);
     content.append(&field(t("Compare with"), &entry, None));
     let result = label("", &[]);
     result.set_visible(false);

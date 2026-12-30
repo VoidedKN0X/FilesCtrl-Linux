@@ -201,9 +201,10 @@ pub fn title_of(vfs: &str) -> String {
     get(vfs).map(|v| v.title()).unwrap_or_default()
 }
 
-/// [Vfs::root_of] for the window's thread: an archive that isn't open yet is not read for it.
+/// [Vfs::root_of] for the window's thread: an archive that isn't open yet is not read for it, and a server that isn't
+/// connected yet needs no password for its name (a keyring that asked for its own held the window for 15 seconds).
 pub fn root_of(loc: &crate::fs::Location) -> R<(String, String)> {
-    if loc.is_archive() || loc.is_vault() {
+    if loc.is_archive() || loc.is_vault() || loc.vfs.starts_with(NET) {
         return Ok(("/".into(), title_of(&loc.vfs)));
     }
     get(&loc.vfs).map(|v| v.root_of(&loc.path))

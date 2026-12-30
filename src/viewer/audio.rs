@@ -99,6 +99,9 @@ fn player(win: &Window, page: &adw::NavigationPage, tv: &adw::ToolbarView, e: &F
     let note = icon("audio-x-generic-symbolic", 56, &["accent-icon"]);
     note.set_hexpand(true);
     tile.append(&note);
+    // In its place while it should play and the place doesn't move on (a server that sends nothing).
+    let turning = adw::Spinner::builder().width_request(56).height_request(56).hexpand(true).halign(gtk::Align::Center).valign(gtk::Align::Center).visible(false).build();
+    tile.append(&turning);
     col.append(&tile);
     let title = gtk::Label::builder().label(&e.name).wrap(true).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).justify(gtk::Justification::Center).css_classes(["title-2"]).margin_top(12).build();
     let artist = gtk::Label::builder().ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["dim-label"]).visible(false).build();
@@ -256,6 +259,8 @@ fn player(win: &Window, page: &adw::NavigationPage, tv: &adw::ToolbarView, e: &F
         // (What was copied to the cache is here too.)
         let here = e.vfs == crate::fs::local::ID || copy.borrow().is_some();
         let since = std::time::Instant::now();
+        // Where it was when it last moved on, and when.
+        let moved = Cell::new((0i64, since));
         let wk = page.downgrade();
         glib::timeout_add_local(std::time::Duration::from_millis(250), move || {
             if wk.upgrade().is_none() || failed.get() {
@@ -279,6 +284,16 @@ fn player(win: &Window, page: &adw::NavigationPage, tv: &adw::ToolbarView, e: &F
             }
             if !dragging.get() {
                 let p = position();
+                // (The place counts on by itself after it was last heard, also where nothing plays: less than half a second is no
+                // way forward.)
+                if !playing.get() || (p - moved.get().0).abs() >= 500 {
+                    moved.set((p, std::time::Instant::now()));
+                }
+                let waits = moved.get().1.elapsed().as_millis() >= 1500;
+                if turning.is_visible() != waits {
+                    note.set_visible(!waits);
+                    turning.set_visible(waits);
+                }
                 pos_l.set_label(&time(p));
                 if duration.get() > 0 {
                     scale.set_value(p as f64 / duration.get() as f64);

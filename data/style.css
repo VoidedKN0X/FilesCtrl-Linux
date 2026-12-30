@@ -209,7 +209,8 @@ popover.ctrl-menu > contents { padding: 6px; border-radius: 18px; }
 .warning-row { background: alpha(var(--destructive-bg-color), 0.12); border-radius: 16px; padding: 12px 14px; }
 .result-ok { color: var(--accent-color); }
 .result-failed { color: var(--error-color); }
-.avatar-initials { font-size: 18pt; font-weight: 700; color: var(--accent-fg-color); }
+/* (Pixels: the tile keeps its size at large text.) */
+.avatar-initials { font-size: 24px; font-weight: 700; color: var(--accent-fg-color); }
 .destructive-icon { color: var(--destructive-color); }
 .outline-button.small { min-height: 36px; }
 .square-button.accent-button { background: var(--accent-bg-color); color: var(--accent-fg-color); border: none; min-width: 56px; min-height: 56px; border-radius: 18px; }

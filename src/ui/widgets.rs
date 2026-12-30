@@ -54,6 +54,7 @@ pub fn group(title: Option<&str>, footer: Option<&str>) -> adw::PreferencesGroup
     if let Some(t) = title {
         // CtrlSectionLabel: mono, upper case, in the muted tone.
         g.set_title(&glib::markup_escape_text(&t.to_uppercase()));
+        wrap_title(g.upcast_ref());
     }
     g.add_css_class("ctrl-group");
     if let Some(f) = footer {
@@ -358,10 +359,36 @@ pub fn message_view(icon_name: &str, title: &str, body: Option<&str>, action: Op
     b
 }
 
+/// How wide a sheet asks to be: `most`, or the window where that's narrower. (Its height is measured at this width: at 480
+/// on a phone the text took fewer lines than on the page, and the buttons stood on the edge of the screen.)
+pub fn sheet_width(parent: &impl IsA<gtk::Widget>, most: i32) -> i32 {
+    match parent.as_ref().root().map_or(0, |r| r.width()) {
+        w if w > 0 => w.min(most),
+        _ => most,
+    }
+}
+
+/// A long heading goes over two lines (GTK's own cuts it off with "…").
+fn wrap_title(w: &gtk::Widget) {
+    let mut c = w.first_child();
+    while let Some(ch) = c {
+        match ch.downcast_ref::<gtk::Label>() {
+            Some(l) if l.has_css_class("heading") => {
+                l.set_ellipsize(gtk::pango::EllipsizeMode::None);
+                l.set_wrap(true);
+                l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+            }
+            Some(_) => {}
+            None => wrap_title(&ch),
+        }
+        c = ch.next_sibling();
+    }
+}
+
 /// Picks one of [options] in a bottom sheet (ChoiceSheet); the current one has a check mark.
 pub fn choice_sheet<T: Clone + PartialEq + 'static>(parent: &impl IsA<gtk::Widget>, title: &str, options: Vec<(T, String)>, selected: Option<T>, on: impl Fn(T) + 'static) -> adw::Dialog {
     let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["boxed-list"]).margin_start(12).margin_end(12).margin_bottom(16).build();
-    let d = adw::Dialog::builder().content_width(480).title(title).build();
+    let d = adw::Dialog::builder().content_width(sheet_width(parent, 480)).title(title).build();
     let tv = adw::ToolbarView::new();
     tv.add_top_bar(&adw::HeaderBar::new());
     let sc = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).max_content_height(560).child(&list).build();
@@ -550,7 +577,9 @@ pub fn info(parent: &impl IsA<gtk::Widget>, title: &str, body: &str) {
 
 /// A password entry with a show/hide button.
 pub fn password_entry(placeholder: &str) -> gtk::PasswordEntry {
-    gtk::PasswordEntry::builder().show_peek_icon(true).placeholder_text(placeholder).activates_default(true).build()
+    let e = gtk::PasswordEntry::builder().show_peek_icon(true).placeholder_text(placeholder).activates_default(true).build();
+    crate::ui::hint::fits(&e);
+    e
 }
 
 /// A labelled text field (CtrlTextField): a caption above an entry, an optional hint below.
@@ -566,7 +595,7 @@ pub fn field(caption: &str, entry: &impl IsA<gtk::Widget>, hint: Option<&str>) -
 
 /// A bottom sheet (adw::Dialog) with a header bar and [child], [title] on top.
 pub fn sheet(parent: &impl IsA<gtk::Widget>, title: &str, child: &impl IsA<gtk::Widget>) -> adw::Dialog {
-    let d = adw::Dialog::builder().content_width(520).title(title).build();
+    let d = adw::Dialog::builder().content_width(sheet_width(parent, 520)).title(title).build();
     let tv = adw::ToolbarView::new();
     tv.add_top_bar(&adw::HeaderBar::new());
     let sc = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).min_content_height(200).max_content_height(640).child(child).build();

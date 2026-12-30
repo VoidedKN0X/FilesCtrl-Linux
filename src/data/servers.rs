@@ -331,9 +331,16 @@ impl NetServer {
 }
 
 pub fn get(id: &str) -> Option<NetServer> {
+    // (Its passwords are opened after the list is let go: the keyring may be asking for its password meanwhile, and the
+    // window, which needs the list for a title, stood still until that was answered.)
+    saved(id).as_ref().map(opened)
+}
+
+/// As it is on the disk, its secrets still encrypted.
+fn saved(id: &str) -> Option<NetServer> {
     let mut s = STORE.lock().unwrap();
     ensure(&mut s);
-    s.list.iter().find(|x| x.id == id).map(opened)
+    s.list.iter().find(|x| x.id == id).cloned()
 }
 
 pub fn get_plain(id: &str) -> Option<NetServer> {
@@ -353,6 +360,12 @@ pub fn save(server: &NetServer) -> Result<(), String> {
     let password = encrypt_secret(&server.password)?;
     let private_key = encrypt_secret(&server.private_key)?;
     let disk = NetServer { password, private_key, ..server.clone() };
+    // A saved secret that can't be read now showed as empty: it isn't replaced by that. (The keyring is asked before the
+    // list is held. One that changed since then stays too.)
+    let before = saved(&server.id);
+    let unread = |now_empty: bool, enc: Option<&String>| now_empty && enc.is_some_and(|e| decrypt_secret(e).is_none());
+    let keep_password = unread(disk.password.is_empty(), before.as_ref().map(|b| &b.password));
+    let keep_key = unread(disk.private_key.is_empty(), before.as_ref().map(|b| &b.private_key));
     {
         let mut s = STORE.lock().unwrap();
         ensure(&mut s);
@@ -362,12 +375,11 @@ pub fn save(server: &NetServer) -> Result<(), String> {
         let old = s.list.iter().position(|x| x.id == server.id);
         match old {
             Some(i) => {
-                // A saved secret that can't be read now showed as empty: it isn't replaced by that.
                 let (was, mut disk) = (&s.list[i], disk);
-                if disk.password.is_empty() && decrypt_secret(&was.password).is_none() {
+                if disk.password.is_empty() && (keep_password || before.as_ref().is_none_or(|b| b.password != was.password)) {
                     disk.password = was.password.clone();
                 }
-                if disk.private_key.is_empty() && decrypt_secret(&was.private_key).is_none() {
+                if disk.private_key.is_empty() && (keep_key || before.as_ref().is_none_or(|b| b.private_key != was.private_key)) {
                     disk.private_key = was.private_key.clone();
                 }
                 s.list[i] = disk;
@@ -484,12 +496,7 @@ pub fn rewrapped(enc: &str, from: Option<[u8; 32]>, to: Option<[u8; 32]>) -> Str
 /// A saved password or key of this server can't be read now (the keyring doesn't answer, or its key
 /// is gone).
 pub fn secret_unread(id: &str) -> bool {
-    let x = {
-        let mut s = STORE.lock().unwrap();
-        ensure(&mut s);
-        s.list.iter().find(|x| x.id == id).cloned()
-    };
-    x.is_some_and(|x| decrypt_secret(&x.password).is_none() || decrypt_secret(&x.private_key).is_none())
+    saved(id).is_some_and(|x| decrypt_secret(&x.password).is_none() || decrypt_secret(&x.private_key).is_none())
 }
 
 /// "Try again" on the unreadable card.

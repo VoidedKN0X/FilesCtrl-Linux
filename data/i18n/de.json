@@ -1,4 +1,5 @@
 {
+ "Google-free · Telemetry-free · arm64": "Google-frei · Ohne Telemetrie · arm64",
  "It isn't clear whether the new PIN was saved. Enter it again. Until that works, either PIN may open the app.": "Es ist nicht klar, ob die neue PIN gespeichert wurde. Gib sie noch einmal ein. Bis das klappt, kann jede der beiden PINs die App öffnen.",
  "Touch the fingerprint sensor": "Berühre den Fingerabdrucksensor",
 "Nothing was saved: your servers or bookmarks can't be opened now.": "Nichts gespeichert: Server oder Lesezeichen lassen sich gerade nicht öffnen.",
@@ -209,7 +210,7 @@
 "FilesCtrl is locked. Unlock it to save passwords.": "FilesCtrl ist gesperrt. Entsperre es, um Passwörter zu speichern.",
 "FilesCtrl opens folders you open in other apps": "FilesCtrl öffnet Ordner, die du in anderen Apps öffnest",
 "FilesCtrl {version} · VKNXWorks": "FilesCtrl {version} · VKNXWorks",
-"Filter, or search subfolders": "Filtern oder Unterordner durchsuchen",
+"Filter, or search subfolders": "Filtern, Unterordner absuchen",
 "Find": "Suchen",
 "Find NFS servers": "NFS-Server suchen",
 "Folder": "Ordner",

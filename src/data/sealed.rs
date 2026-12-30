@@ -42,6 +42,9 @@ pub fn start() {
             servers::retry();
             bookmarks::retry();
         }
+        // The key of the servers' passwords too, while the keyring is open: looked up only when a server was opened, the
+        // window stood still for up to 15 seconds if the keyring had been shut meanwhile and asked for its password.
+        let _ = keys::get(keys::CREDENTIALS, false);
         seal_now();
     });
     let _ = rx.recv_timeout(Duration::from_secs(2));

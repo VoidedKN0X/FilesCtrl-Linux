@@ -239,14 +239,15 @@ fn no_jump_into_a_film_that_doesnt_open() {
     h.seek(20_000);
     std::thread::sleep(Duration::from_millis(100));
     h.seek(30_000);
-    // It's opened again after 2 s; meanwhile another place is asked for, again and again.
+    // It's opened again after 2 s; meanwhile another place is asked for, again and again, also in the
+    // moment in which it's being opened.
     let t = Instant::now();
     let bus = f.line.bus().unwrap();
     let mut n = 0;
     let error = loop {
         n += 1;
         h.seek(30_000 + n);
-        if let Some(m) = bus.timed_pop_filtered(gst::ClockTime::from_mseconds(100), &[gst::MessageType::Error]) {
+        if let Some(m) = bus.timed_pop_filtered(gst::ClockTime::from_mseconds(1), &[gst::MessageType::Error]) {
             break m.src().is_some_and(|s| s == &f.line);
         }
         assert!(t.elapsed() < Duration::from_secs(9), "it's never said");
