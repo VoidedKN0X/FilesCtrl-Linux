@@ -4,6 +4,16 @@ What changed in each release of FilesCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FilesCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.35 (2026-12-30)
+
+with two folders side by side, the one you worked in is the one you see when you turn the phone upright. Before, it was always the left one.
+
+**Fixed:** a PIN typed while the phone asks for the keyring's password now says "Waiting for the keyring", and FilesCtrl opens by itself after the answer.
+
+**Better with large text:** the name of the storage goes on in a second line instead of being cut off.
+
+Checked on a PC with the phone's system and made-up data: the keyring's password asked and answered late, also with a PIN typed in the meantime; the pages in German with large text and long names; 400 starts one after another, half of them with the app lock on and half on one processor core. On a Fairphone 6: updated from the last version with an app PIN, a wrong and the right PIN, five starts. Not tried: a real finger on the screen.
+
 ## v1.0.34 (2026-12-30)
 
 With the phone on its side, the page for your PIN goes back to its top after a wrong PIN, so you see "Wrong PIN" or how long to wait. Before, that text stayed out of sight when you had scrolled down to the lower digits. In dark mode the menu of a selection can be read again: its words were nearly as light as the menu itself. The turning circle that shows FilesCtrl is busy is visible again. Checked on a Fairphone 6 with made-up data and a test build of the same code: updated from 1.0.33 with a PIN, a wrong PIN refused, PIN changed, after a restart the old one is refused and the new one opens. On a PC with the phone's system: the lock page on its side at two text sizes with wrong PINs, the wait and the right PIN, the menu in light and dark, the circle, and 100 starts with and without a PIN. Not tried: turning the phone itself, a real finger.
