@@ -142,7 +142,7 @@ pub fn busy(win: &Window, text: &str) -> adw::Dialog {
     b.set_margin_bottom(24);
     b.set_margin_start(24);
     b.set_margin_end(24);
-    b.append(&gtk::Spinner::builder().spinning(true).build());
+    b.append(&adw::Spinner::builder().width_request(32).height_request(32).build());
     b.append(&gtk::Label::new(Some(text)));
     let d = adw::Dialog::builder().child(&b).can_close(false).build();
     d.present(Some(win.widget()));

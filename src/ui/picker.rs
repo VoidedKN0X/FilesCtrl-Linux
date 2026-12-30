@@ -148,7 +148,7 @@ impl Picker {
         let up = crate::ui::browser::crumbs_for(&loc, 0);
         let parent = if up.len() > 1 { Some(up[up.len() - 2].1.clone()) } else { None };
         self.list.append(&self.row("go-up-symbolic", "..", None, parent));
-        let spinner = gtk::Spinner::builder().spinning(true).margin_top(24).build();
+        let spinner = adw::Spinner::builder().width_request(32).height_request(32).margin_top(24).build();
         self.list.append(&spinner);
         let p = self.clone();
         rt::spawn_local(async move {
