@@ -96,6 +96,14 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.36" date="2026-12-30">
+      <description>
+        <p>When the phone asks for the keyring's password and you take longer than about 15 seconds to type it, the page now loads by itself afterwards. Before, it said that the password couldn't be read. "Try again" asks for the keyring's password once more, and FilesCtrl's window no longer stands still while that question is open.</p>
+        <p>Changing only a server's name while the keyring is shut could save the server without its password.</p>
+        <p>When the keyring stayed shut, your network locations and bookmarks were already gone although the app lock stayed on. Now nothing is erased until the keyring is open.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/FilesCtrl-Linux/releases/tag/v1.0.36</url>
+    </release>
     <release version="1.0.35" date="2026-12-30">
       <description>
         <p>A PIN typed while the phone asks for the keyring's password now says "Waiting for the keyring", and FilesCtrl opens by itself after the answer.</p>

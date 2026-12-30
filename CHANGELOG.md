@@ -4,6 +4,20 @@ What changed in each release of FilesCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FilesCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.36 (2026-12-30)
+
+**Fixed: servers and the vault wait for the keyring's password.** When the phone asks for the keyring's password and you take longer than about 15 seconds to type it, the page now loads by itself afterwards. Before, it said that the password couldn't be read. "Try again" asks for the keyring's password once more, and FilesCtrl's window no longer stands still while that question is open.
+
+**Fixed: a saved server password stays.** Changing only a server's name while the keyring is shut could save the server without its password.
+
+**Fixed: "Forgot PIN?" asks the keyring first.** When the keyring stayed shut, your network locations and bookmarks were already gone although the app lock stayed on. Now nothing is erased until the keyring is open.
+
+**Better: music from a slow server.** When a song stops because the server sends nothing, the player shows a turning circle until it goes on.
+
+**Better: large text.** Long titles of groups go over two lines, sheets are no wider than the screen, hints in text fields fit, and the text on the PIN page keeps clear of the edges.
+
+Tested on a Fairphone 6: updating over 1.0.35 with an app PIN, a wrong and a right PIN, five starts from the lock page, and large text. Not tried: turning the phone itself, a real finger on the screen, and servers on the internet.
+
 ## v1.0.35 (2026-12-30)
 
 with two folders side by side, the one you worked in is the one you see when you turn the phone upright. Before, it was always the left one.
