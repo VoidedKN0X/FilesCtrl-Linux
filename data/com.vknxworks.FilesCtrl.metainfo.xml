@@ -96,6 +96,13 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.33" date="2026-12-30">
+      <description>
+        <p>A damaged JPEG XL picture, or a drawing made for it, could keep the phone's picture reader running and a processor core busy until you closed FilesCtrl. It happened as soon as such a file was in the list with a picture's name, such as photo.jpg. Every picture is checked before a reader starts now, on the phone, on servers and in archives and vaults. FilesCtrl doesn't show JPEG XL pictures at all any more and says so when you open one.</p>
+        <p>At a large text size the page of a network location and the page where another app picks a file fit the screen. Before, they were wider than the screen.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/FilesCtrl-Linux/releases/tag/v1.0.33</url>
+    </release>
     <release version="1.0.32" date="2026-12-29">
       <description>
         <p>With two fingers a picture or PDF you had already moved with one finger can be zoomed. Before, the second finger did nothing when it came later, and the page could stay hanging to the side until you touched the screen again.</p>

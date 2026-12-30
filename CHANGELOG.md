@@ -4,6 +4,18 @@ What changed in each release of FilesCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FilesCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.33 (2026-12-30)
+
+a damaged JPEG XL picture, or a drawing made for it, could keep the phone's picture reader running and a processor core busy until you closed FilesCtrl. It happened as soon as such a file was in the list with a picture's name, such as photo.jpg. Every picture is checked before a reader starts now, on the phone, on servers and in archives and vaults. FilesCtrl doesn't show JPEG XL pictures at all any more and says so when you open one.
+
+**Fixed:** at a large text size the page of a network location and the page where another app picks a file fit the screen. Before, they were wider than the screen.
+
+**Better:** long titles, such as the German "Netzwerk hinzufügen", go on to a second line and are whole at a large text size.
+
+**Better:** the lock page stays still while you type your PIN with a keyboard, also with the phone on its side, and "Wrong PIN" stays in sight. When you close the question for the phone's password after "Forgot PIN?", FilesCtrl says that nothing was deleted. After too many wrong PINs the keys stay off until the wait is over, also when you close that question.
+
+Checked on a PC with the phone's system: damaged JPEG XL files and a drawing in a folder and in a zip archive, ordinary JPEG, PNG and WebP pictures, the lock page in German and English at twice the text size, erasing that fails, every page at small window sizes, and 100 starts with and without an app PIN. On a Fairphone 6: updated over 1.0.32 with an app PIN, a wrong PIN refused, a picture in the list and full screen, and two pages in German with large text. Not tried: damaged pictures on a server or in a vault, a real finger on the screen, and turning the phone itself.
+
 ## v1.0.32 (2026-12-29)
 
 with two fingers a picture or PDF you had already moved with one finger can be zoomed. Before, the second finger did nothing when it came later, and the page could stay hanging to the side until you touched the screen again.
