@@ -339,7 +339,7 @@ fn load_blocking(e: &FileEntry) -> Result<Loaded, String> {
             (decode::open(decode::Source::Bytes(gb.clone())), Some(gb), Some(head))
         }
     };
-    let img = img.map_err(|m| if m == t(decode::TOO_LARGE) { m } else { t("This phone can't decode it. Another app may be able to open it.").to_string() })?;
+    let img = img.map_err(|m| if m == t(decode::TOO_LARGE) || m == t(decode::JPEG_XL) { m } else { t("This phone can't decode it. Another app may be able to open it.").to_string() })?;
     let size = img.size();
     let first = img.frame(MAX_EDGE).map_err(|_| t("This phone can't decode it. Another app may be able to open it.").to_string())?;
     let exif = head.as_deref().and_then(super::exif::read_exif);
@@ -378,9 +378,9 @@ fn load(sl: Rc<Slide>) {
                 b.set_margin_start(32);
                 b.set_margin_end(32);
                 b.append(&icon("image-missing-symbolic", 48, &["on-dark"]));
-                let too_large = msg == t("This picture is too large to show here");
-                b.append(&gtk::Label::builder().label(if too_large { msg.clone() } else { t("Can't show this picture").to_string() }).wrap(true).justify(gtk::Justification::Center).css_classes(["viewer-title", "title-4"]).build());
-                if !too_large {
+                let whole = msg == t("This picture is too large to show here") || msg == t("JPEG XL pictures can't be shown");
+                b.append(&gtk::Label::builder().label(if whole { msg.clone() } else { t("Can't show this picture").to_string() }).wrap(true).justify(gtk::Justification::Center).css_classes(["viewer-title", "title-4"]).build());
+                if !whole {
                     b.append(&gtk::Label::builder().label(msg).wrap(true).justify(gtk::Justification::Center).css_classes(["viewer-sub"]).build());
                 }
                 sl.overlay.add_overlay(&b);

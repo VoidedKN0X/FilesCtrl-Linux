@@ -402,6 +402,19 @@ fn pick_from(fm: &F, title: &str, options: Vec<String>, on: impl Fn(String) + 's
     choice_sheet(fm.win.widget(), title, options.iter().map(|o| (o.clone(), o.clone())).collect(), None, on);
 }
 
+/// "Save"; its sign with large text, where the word left the title three letters a line.
+fn save_button() -> gtk::Button {
+    let b = gtk::Button::builder().css_classes(["pill-button"]).valign(gtk::Align::Center).build();
+    if gtk::Settings::default().is_some_and(|s| s.gtk_xft_dpi() > 135_000) {
+        b.set_icon_name("object-select-symbolic");
+        b.set_tooltip_text(Some(t("Save")));
+        b.update_property(&[gtk::accessible::Property::Label(t("Save"))]);
+    } else {
+        b.set_label(t("Save"));
+    }
+    b
+}
+
 /// Opens the page; [id] None adds a new network location.
 pub fn open(win: &Window, id: Option<&str>) {
     let existing = id.and_then(servers::get);
@@ -457,7 +470,7 @@ pub fn open(win: &Window, id: Option<&str>) {
         http_ok_host: RefCell::new(b.http_accepted_host.clone()),
         test_btn: gtk::Button::builder().label(t("Test connection")).css_classes(["accent-button"]).build(),
         result: vbox(0),
-        save_btn: gtk::Button::builder().label(t("Save")).css_classes(["pill-button"]).valign(gtk::Align::Center).build(),
+        save_btn: save_button(),
         quiet: Cell::new(false),
         base,
     });
@@ -642,8 +655,11 @@ pub fn open(win: &Window, id: Option<&str>) {
     fm.login_group.add(&fm.username);
     fm.login_group.add(&fm.password);
     fm.key_row.add_prefix(&icon("dialog-password-symbolic", 16, &["dim-label"]));
-    fm.key_row.add_suffix(&fm.key_remove);
-    fm.key_row.add_suffix(&fm.key_choose);
+    // (Under each other when they don't fit beside the text: with large text the page was wider than the screen.)
+    let key_btns = adw::WrapBox::builder().child_spacing(6).line_spacing(6).align(1.0).valign(gtk::Align::Center).build();
+    key_btns.append(&fm.key_remove);
+    key_btns.append(&fm.key_choose);
+    fm.key_row.add_suffix(&key_btns);
     fm.login_group.add(&fm.key_row);
     fm.jump_row.add_prefix(&icon("network-transmit-receive-symbolic", 16, &["dim-label"]));
     let jump_btn = gtk::Button::builder().label(t("Choose")).css_classes(["outline-button", "small"]).valign(gtk::Align::Center).build();

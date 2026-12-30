@@ -16,6 +16,7 @@ pub mod checksum;
 pub mod dialogs;
 #[cfg(feature = "testhooks")]
 pub mod frametest;
+pub mod fit;
 pub mod flat;
 pub mod glow;
 pub mod home;
@@ -29,6 +30,7 @@ pub mod settings;
 pub mod sync;
 pub mod tabs;
 pub mod testhooks;
+mod title_slot;
 pub mod touchtext;
 pub mod transfers;
 pub mod util;

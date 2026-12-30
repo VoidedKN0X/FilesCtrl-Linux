@@ -77,8 +77,8 @@ Part of the Ctrl series by VKNXWorks.
 - **Tabs**, restored when you open FilesCtrl again (after FilesCtrl was closed on a server it starts on the
   phone's storage instead of reconnecting), and **dual pane** in landscape and on wide screens: two folders
   side by side, with copy and move from one to the other in one tap
-- **Built-in picture viewer** for JPEG, PNG, WebP, GIF, HEIC, AVIF, JPEG XL and more (the phone's own
-  sandboxed image loaders), also on servers, in archives and in vaults: swipe through the folder, pinch or
+- **Built-in picture viewer** for JPEG, PNG, WebP, GIF, HEIC, AVIF, TIFF, BMP and ICO (the phone's own
+  sandboxed image loaders; no JPEG XL, because a damaged one keeps the phone's loader busy for ever), also on servers, in archives and in vaults: swipe through the folder, pinch or
   double-tap to zoom, rotate, photo info (camera, date, exposure, lens), share, delete or open in another app
 - **Built-in PDF viewer** (poppler), **hex viewer** and **audio player** (GStreamer), also for files on
   servers, in archives and in vaults

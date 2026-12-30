@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Photo decoding through glycin (the phone's own image loaders, the ones GTK and the file manager
-//! use, each running sandboxed): JPEG, PNG, WebP, GIF, HEIC/HEIF, AVIF, JPEG XL, TIFF, BMP and more,
-//! upright (EXIF orientation applied), scaled while decoding when asked, and animations frame by
+//! use, each running sandboxed): JPEG, PNG, WebP, GIF, HEIC/HEIF, AVIF, TIFF, BMP and ICO (never JPEG XL or a drawing:
+//! see picsize.rs), upright (EXIF orientation applied), scaled while decoding when asked, and animations frame by
 //! frame (Android's ImageDecoder and AnimatedImageDrawable).
 
 use std::ffi::c_void;
@@ -61,6 +61,7 @@ fn check(p: *mut c_void, err: *mut glib::ffi::GError) -> Result<Obj, String> {
 }
 
 pub const TOO_LARGE: &str = "This picture is too large to show here";
+pub const JPEG_XL: &str = "JPEG XL pictures can't be shown";
 
 /// An opened picture: its size and its frames.
 pub struct Image {
@@ -73,7 +74,29 @@ pub enum Source<'a> {
     Bytes(glib::Bytes),
 }
 
+/// Whether the phone's readers may have it, told by its first bytes, never by its name.
+fn may_open(src: &Source) -> Result<(), String> {
+    let jpeg_xl = match src {
+        Source::File(p) => picsize::file_jpeg_xl(p),
+        Source::Bytes(b) => picsize::jpeg_xl(b),
+    };
+    let opens = |most: u64| match src {
+        Source::File(p) => picsize::file_opens(p, most),
+        Source::Bytes(b) => picsize::opens(b, most),
+    };
+    if jpeg_xl {
+        Err(t(JPEG_XL).into())
+    } else if opens(picsize::OWN) {
+        Ok(())
+    } else if opens(u64::MAX) {
+        Err(t(TOO_LARGE).into())
+    } else {
+        Err("not a kind that opens here".into())
+    }
+}
+
 pub fn open(src: Source) -> Result<Image, String> {
+    may_open(&src)?;
     let loader = unsafe {
         match src {
             Source::File(p) => gly_loader_new(gio::File::for_path(p).to_glib_none().0),

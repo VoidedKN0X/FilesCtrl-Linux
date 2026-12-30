@@ -132,6 +132,67 @@ pub fn switch_row(title: &str, subtitle: Option<&str>, icon_name: Option<&str>, 
     r
 }
 
+/// Up to three lines at large text, two else, then "…". A word that alone is wider than the room gets smaller letters first,
+/// and breaks only when they'd be too small.
+fn fit_title(l: &gtk::Label, room: i32) {
+    use gtk::pango::{AttrFloat, AttrList, EllipsizeMode, WrapMode};
+    l.set_attributes(None);
+    if room <= 0 {
+        return;
+    }
+    l.set_lines(if gtk::Settings::default().is_some_and(|s| s.gtk_xft_dpi() > 98304) { 3 } else { 2 });
+    l.set_ellipsize(EllipsizeMode::None);
+    l.set_wrap_mode(WrapMode::Word);
+    let mut scale = 1.0;
+    for _ in 0..3 {
+        let word = l.measure(gtk::Orientation::Horizontal, -1).0;
+        if word <= room {
+            break;
+        }
+        scale = f64::max(scale * room as f64 / word as f64 * 0.98, 0.65);
+        let small = AttrList::new();
+        small.insert(AttrFloat::new_scale(scale));
+        l.set_attributes(Some(&small));
+    }
+    l.set_wrap_mode(WrapMode::WordChar);
+    l.set_ellipsize(EllipsizeMode::End);
+}
+
+/// The title of a top bar keeps to the room that the bar's buttons leave ([fit_title]).
+fn title_fits(title: &gtk::Label, bar: &adw::HeaderBar) {
+    // (The bar's own padding, and the gaps between what stands in it.)
+    fn beside(l: &gtk::Label, bar: &adw::HeaderBar) -> i32 {
+        fn walk(w: &gtk::Widget, title: &gtk::Widget) -> i32 {
+            if w == title || !w.is_visible() {
+                return 0;
+            }
+            if w.is::<gtk::Button>() || w.is::<gtk::MenuButton>() {
+                return w.measure(gtk::Orientation::Horizontal, -1).1 + 7;
+            }
+            let (mut sum, mut c) = (0, w.first_child());
+            while let Some(x) = c {
+                sum += walk(&x, title);
+                c = x.next_sibling();
+            }
+            sum
+        }
+        walk(bar.upcast_ref(), l.upcast_ref()) + 52
+    }
+    let b = bar.downgrade();
+    let again = move |l: &gtk::Label, width: i32| {
+        if let Some(b) = b.upgrade().filter(|_| width > 0) {
+            fit_title(l, width - beside(l, &b));
+        }
+    };
+    let b2 = again.clone();
+    crate::ui::fit::when_sized(title, move |l, width| again(l, width));
+    title.connect_label_notify(move |l| {
+        if l.is_mapped() {
+            b2(l, l.root().map_or(0, |r| r.width()));
+        }
+    });
+}
+
 /// A sub screen's top bar (CtrlBackBar): a 44 square back button with a thin edge, then the title in
 /// bold on the left with an optional mono subtitle under it, and actions on the right (pack_end).
 #[derive(Clone)]
@@ -159,7 +220,9 @@ impl BackBar {
             None => back.set_action_name(Some("navigation.pop")),
         }
         hb.pack_start(&back);
-        let tl = gtk::Label::builder().label(title).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["back-title"]).build();
+        // A title that doesn't fit beside the buttons goes on in a second line (with large text a third) instead of being cut off.
+        let lines = if gtk::Settings::default().is_some_and(|s| s.gtk_xft_dpi() > 98304) { 3 } else { 2 };
+        let tl = gtk::Label::builder().label(title).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).natural_wrap_mode(gtk::NaturalWrapMode::None).lines(lines).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["back-title"]).build();
         // A long title (German "Netzwerk hinzufügen") is set a little smaller instead of being cut off.
         if title.chars().count() > 16 {
             tl.add_css_class("long");
@@ -169,7 +232,8 @@ impl BackBar {
         tb.set_valign(gtk::Align::Center);
         tb.append(&tl);
         tb.append(&sl);
-        hb.pack_start(&tb);
+        hb.pack_start(&super::title_slot::Slot::around(&tb));
+        title_fits(&tl, &hb);
         let me = BackBar { hb, back, title: tl, subtitle: sl };
         me.set_title(title);
         me.set_subtitle(subtitle.unwrap_or(""));

@@ -56,7 +56,8 @@ pub fn pick_folder(win: &Window, title: &str, confirm: &str, start: Option<Locat
     bar.pack_end(&new_btn);
     tv.add_top_bar(&bar.hb);
     tv.set_content(Some(&gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).child(&adw::Clamp::builder().maximum_size(640).child(&list).build()).build()));
-    let bottom = hbox(10);
+    // (Two lines when the buttons don't fit beside each other: with large text the page was wider than the screen.)
+    let bottom = adw::WrapBox::builder().child_spacing(10).line_spacing(8).justify(adw::JustifyMode::Fill).justify_last_line(true).wrap_reverse(true).build();
     bottom.add_css_class("picker-bottom");
     let page = adw::NavigationPage::builder().title(title).child(&tv).build();
     let cancel = gtk::Button::builder().label(t("Cancel")).css_classes(["outline-button"]).build();

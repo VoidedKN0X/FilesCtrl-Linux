@@ -154,22 +154,41 @@ fn pad(title: &str, on_submit: Rc<dyn Fn(String)>, fingerprint: Option<Rc<dyn Fn
     }
     // A hardware keyboard works too.
     let keys = gtk::EventControllerKey::new();
+    // (Before the button that has the focus: Enter typed that digit instead of giving the PIN.)
+    keys.set_propagation_phase(gtk::PropagationPhase::Capture);
     let (p2, s) = (p.clone(), on_submit.clone());
     keys.connect_key_pressed(move |_, key, _, _| {
+        use gtk::gdk::Key;
+        // (Off while a PIN is checked and after too many tries, as the buttons are.)
+        let on = p2.ok.is_sensitive();
         if let Some(c) = key.to_unicode().filter(|c| c.is_ascii_digit()) {
-            if p2.pin.borrow().len() < PIN_MAX {
+            if on && p2.pin.borrow().len() < PIN_MAX {
                 p2.pin.borrow_mut().push(c);
+                // (After "Forgot PIN?" and Cancel that button has the focus: Enter is for the PIN again.)
+                if p2.bottom.focus_child().is_some() {
+                    p2.root.grab_focus();
+                }
                 p2.show_pin();
             }
-        } else if key == gtk::gdk::Key::BackSpace {
-            p2.pin.borrow_mut().pop();
-            p2.show_pin();
-        } else if key == gtk::gdk::Key::Return || key == gtk::gdk::Key::KP_Enter {
+        } else if key == Key::BackSpace {
+            if on {
+                p2.pin.borrow_mut().pop();
+                p2.show_pin();
+            }
+        } else if key == Key::Return || key == Key::KP_Enter {
+            if p2.finger.has_focus() || p2.bottom.focus_child().is_some() {
+                return glib::Propagation::Proceed;
+            }
             let pin = p2.pin.borrow().clone();
-            if pin.len() >= PIN_MIN {
+            if on && pin.len() >= PIN_MIN {
                 s(pin);
             }
         } else {
+            if matches!(key, Key::Tab | Key::ISO_Left_Tab | Key::Up | Key::Down | Key::Left | Key::Right) {
+                if let Some(v) = p2.root.ancestor(gtk::Viewport::static_type()).and_downcast::<gtk::Viewport>() {
+                    v.set_scroll_to_focus(true);
+                }
+            }
             return glib::Propagation::Proceed;
         }
         glib::Propagation::Stop
@@ -177,6 +196,7 @@ fn pad(title: &str, on_submit: Rc<dyn Fn(String)>, fingerprint: Option<Rc<dyn Fn
     p.root.add_controller(keys);
     p.root.set_focusable(true);
     p.show_pin();
+    keep_keys(&p.root);
     // For checking on a device: FILESCTRL_PIN=<pin> enters that PIN on every pad (twice for a
     // new PIN), the way a finger would.
     if let Some(pin) = crate::test_mode().then(|| std::env::var("FILESCTRL_PIN").ok()).flatten() {
@@ -195,6 +215,41 @@ fn pad(title: &str, on_submit: Rc<dyn Fn(String)>, fingerprint: Option<Rc<dyn Fn
         });
     }
     p
+}
+
+/// A hardware keyboard goes on typing here when nothing has the focus any more: a button that can't be pressed for a while
+/// loses it, and what opens under the lock can take it away.
+fn keep_keys(root: &gtk::Box) {
+    let watched: Rc<Cell<Option<(gtk::Window, glib::SignalHandlerId)>>> = Rc::default();
+    let w2 = watched.clone();
+    root.connect_map(move |root| {
+        let Some(win) = root.root().and_downcast::<gtk::Window>() else { return };
+        let root = root.downgrade();
+        let id = win.connect_focus_widget_notify(move |_| {
+            let root = root.clone();
+            glib::idle_add_local_once(move || {
+                if let Some(root) = root.upgrade().filter(|r| r.is_mapped() && r.root().is_some_and(|w| w.focus().is_none())) {
+                    root.grab_focus();
+                }
+            });
+        });
+        w2.set(Some((win, id)));
+    });
+    root.connect_unmap(move |_| {
+        if let Some((win, id)) = watched.take() {
+            win.disconnect(id);
+        }
+    });
+}
+
+/// Turned on its side while locked the page went to its end: it had followed the focus, which is on the whole page. The dots
+/// and "Wrong PIN" were out of sight. (The first Tab or arrow key makes it follow again: "Forgot PIN?" is at the end.)
+fn still_page(root: &gtk::Box) -> gtk::ScrolledWindow {
+    let s = scrolled(root);
+    if let Some(v) = s.child().and_downcast::<gtk::Viewport>() {
+        v.set_scroll_to_focus(false);
+    }
+    s
 }
 
 fn lockout_ticker(p: &Rc<Pad>) {
@@ -384,7 +439,7 @@ pub fn lock_screen(win: &Window) {
     if lock::lockout_remaining() > 0 {
         lockout_ticker(&p);
     }
-    crate::ui::cover::show(win.widget(), &scrolled(&p.root));
+    crate::ui::cover::show(win.widget(), &still_page(&p.root));
     p.root.grab_focus();
     if use_fp {
         // Asked while this page shows in the window in front, and at no other time.
@@ -445,22 +500,38 @@ pub async fn turn_on_fingerprint(win: &Window, at: u32, stays: impl Fn() -> bool
     still() && rt::run(lock::enable_fingerprint(fingers)).await
 }
 
+/// "Forgot PIN?" erases only for the phone's owner: asks for the phone's own password (its polkit prompt). False: nothing
+/// may be erased. It was refused or closed, the phone can't ask, or the app was unlocked meanwhile.
+async fn owner_agrees(win: &Window, pad: &Pad) -> bool {
+    pad.set_enabled(false);
+    pad.set_message(t("Confirm with your phone's password"), false);
+    let at = lock::locks();
+    let yes = crate::data::guard::phone_password().await;
+    pad.set_enabled(lock::lockout_remaining() == 0);
+    // (A finger or the PIN may have opened it while the prompt was there; locked again, it asks anew.)
+    if !crate::ui::cover::shown(win.widget()) || lock::locks() != at || !pad.root.is_mapped() {
+        return false;
+    }
+    if !yes {
+        pad.set_message(t("Couldn't confirm it's you. Nothing was deleted."), true);
+    }
+    yes
+}
+
 /// "Forgot PIN?": everything FilesCtrl keeps goes, then the lock ([crate::data::reset]); no file of
 /// yours is touched. Asked twice, then the phone's own password.
 fn forgot(win: &Window, p: &Rc<Pad>) {
     let (w, p) = (win.clone(), p.clone());
     own(|| confirm(win.widget(), t("Forgot your PIN?"), t("The PIN can't be recovered. The app lock can only go together with everything it protects. On this phone, FilesCtrl erases:\n\n• your network locations, with their addresses and user names\n• the passwords and keys saved for them and for your vaults\n• your bookmarks and what FilesCtrl remembers of what you opened\n• the folder shortcuts it made in the app grid\n• FilesCtrl's other settings\n\nYour own files are never touched: not on this phone, not in your vaults and not on your servers. A copy or move that is still running stops. FilesCtrl then starts again, as if it was just installed. You'll confirm with your phone's password first."), t("Continue"), true, move || {
-        let p = p.clone();
+        let (w2, p) = (w.clone(), p.clone());
         own(|| confirm(w.widget(), t("Erase it for good?"), t("This can't be undone. FilesCtrl starts again, as if it was just installed."), t("Erase everything"), true, move || {
-            let p = p.clone();
-            p.set_enabled(false);
+            let (w2, p) = (w2.clone(), p.clone());
             rt::spawn_local(async move {
                 // Only the phone's owner may reset it: the phone's own password, through its polkit prompt.
-                if !crate::data::guard::phone_password().await {
-                    p.set_enabled(true);
-                    p.set_message(t("Couldn't confirm it's you"), true);
+                if !owner_agrees(&w2, &p).await {
                     return;
                 }
+                p.set_enabled(false);
                 if crate::data::reset::note() {
                     // Copies that are still running stop first.
                     for t in crate::ops::tasks() {
@@ -475,7 +546,7 @@ fn forgot(win: &Window, p: &Rc<Pad>) {
                 }
                 // Everything is deleted at the next start, which is now (reset.rs).
                 crate::data::reset::start();
-                p.set_enabled(true);
+                p.set_enabled(lock::lockout_remaining() == 0);
                 p.set_message(t("Something went wrong"), true);
             });
         }));
@@ -638,7 +709,7 @@ fn flow_page(win: &Window, title: &str, intro: String, verify_current: bool, ver
         // Android's PIN pad has no top bar (the system back leaves it); Phosh has no back gesture, so a
         // back button without a title (the pad shows it).
         tv.add_top_bar(&crate::ui::widgets::BackBar::new("", None, None).hb);
-        tv.set_content(Some(&scrolled(&p.root)));
+        tv.set_content(Some(&still_page(&p.root)));
         tv
     }).build();
     page_cell.replace(Some(page.clone()));
