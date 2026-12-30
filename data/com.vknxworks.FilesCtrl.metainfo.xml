@@ -96,6 +96,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.34" date="2026-12-30">
+      <description>
+        <p>With the phone on its side, the page for your PIN goes back to its top after a wrong PIN, so you see "Wrong PIN" or how long to wait. Before, that text stayed out of sight when you had scrolled down to the lower digits. In dark mode the menu of a selection can be read again: its words were nearly as light as the menu itself. The turning circle that shows FilesCtrl is busy is visible again. Checked on a Fairphone 6 with made-up data and a test build of the same code: updated from 1.0.33 with a PIN, a wrong PIN refused, PIN changed, after a restart the old one is refused and the new one opens. On a PC with the phone's system: the lock page on its side at two text sizes with wrong PINs, the wait and the right PIN, the menu in light and dark, the circle, and 100 starts with and without a PIN. Not tried: turning the phone itself, a real finger.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/FilesCtrl-Linux/releases/tag/v1.0.34</url>
+    </release>
     <release version="1.0.33" date="2026-12-30">
       <description>
         <p>A damaged JPEG XL picture, or a drawing made for it, could keep the phone's picture reader running and a processor core busy until you closed FilesCtrl. It happened as soon as such a file was in the list with a picture's name, such as photo.jpg. Every picture is checked before a reader starts now, on the phone, on servers and in archives and vaults. FilesCtrl doesn't show JPEG XL pictures at all any more and says so when you open one.</p>
