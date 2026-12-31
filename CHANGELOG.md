@@ -4,6 +4,20 @@ What changed in each release of FilesCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FilesCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.38 (2026-12-31)
+
+**A file has its name only once it is whole.** When FilesCtrl was closed, or the phone went off, in the middle of a copy, a move, packing or unpacking, half a file was left that looked like the real one. All versions up to 1.0.37 had this. Now FilesCtrl writes under a hidden name first and gives the real name at the end; what a job cut off in the middle leaves behind is hidden and goes away with the next job in that folder. In a move the original was, and is, only deleted once the new file is whole. FilesCtrl can't tell which older files are such halves: if a copy was cut off once, compare the sizes.
+
+**Saving a text keeps the old one until the new one is whole.** The text editor and "Edit with" wrote straight into the file, so being cut off at that moment could cost the text. On this phone, a file that has several names or lies in a folder you can't write in is still written directly.
+
+**A file that turns up during a copy isn't overwritten.** The new one then gets a number and the job says so. A folder that the job has just made itself on a server is only checked for its own names.
+
+Unpacking many small files to a network place can take longer than before: 500 small files took 48 seconds instead of 32 on a test server that needs 0.03 seconds for each answer. Copying the same files took as long as before.
+
+A server that refuses hidden names, or renaming, gets its files the old way, straight under their names.
+
+Seen on a PC with the phone's system, with made-up files: a copy, a folder, a move, packing and unpacking of 900 MB each stopped halfway and done again, with the sums compared; a full disk; a WebDAV server, also one that refuses hidden names and one that refuses renaming; a text saved with its permissions kept. Every page in German and French on a screen of 360 points; at rest at most 10 ms of processor time in 30 seconds. On a Fairphone 6: the update from 1.0.37 with a PIN, a wrong and the right PIN, five starts, a copy ended halfway and done again, and an archive unpacked. Only tried with test code: servers that break off, store a file short, or take capital and small letters for the same. Not tried: a real power cut, and real SMB, SFTP and NFS servers with this version.
+
 ## v1.0.37 (2026-12-31)
 
 **Fixed:** **Small pictures of videos come again.** On the Fairphone 6, a folder with a video of for example 640x352, 640x480 or 1920x800 showed no small picture for any of its videos, because the phone's video decoder can't take a jump at such sizes. The small pictures are now made without that decoder. After a window to save a file, the app could now and then close by itself; that is fixed. Tested on a Fairphone 6 with made-up videos (also 4K): all small pictures come; the update from 1.0.36 with a PIN, a wrong and the right PIN. On a PC with the phone's system: 400 starts with and without a PIN.

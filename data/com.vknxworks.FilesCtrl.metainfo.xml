@@ -96,6 +96,9 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.38" date="2026-12-31">
+      <url type="details">https://github.com/VoidedKN0X/FilesCtrl-Linux/releases/tag/v1.0.38</url>
+    </release>
     <release version="1.0.37" date="2026-12-31">
       <description>
         <p>Small pictures of videos come again. On the Fairphone 6, a folder with a video of for example 640x352, 640x480 or 1920x800 showed no small picture for any of its videos, because the phone's video decoder can't take a jump at such sizes. The small pictures are now made without that decoder. After a window to save a file, the app could now and then close by itself; that is fixed. Tested on a Fairphone 6 with made-up videos (also 4K): all small pictures come; the update from 1.0.36 with a PIN, a wrong and the right PIN. On a PC with the phone's system: 400 starts with and without a PIN.</p>
