@@ -258,6 +258,8 @@ fn video_frame(path: &Path, px: u32) -> Option<gdk::Texture> {
         return None;
     }
     let pb = gst::ElementFactory::make("playbin").build().ok()?;
+    // (One small picture: the phone's video chip hangs on some films at the jump, and has room for a few at a time only.)
+    super::hwseek::watch(&pb, true);
     pb.set_property("uri", gio::File::for_path(path).uri().to_string());
     let sink = gst::ElementFactory::make("fakesink").property("enable-last-sample", true).property("sync", false).build().ok()?;
     pb.set_property("video-sink", &sink);

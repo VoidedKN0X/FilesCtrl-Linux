@@ -9,6 +9,8 @@ pub mod editor;
 pub mod exif;
 pub mod hand;
 pub mod hex;
+#[allow(dead_code)]
+pub mod hwseek;
 pub mod image;
 pub mod pdf;
 pub mod place;
