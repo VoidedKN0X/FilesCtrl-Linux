@@ -434,6 +434,10 @@ impl Vfs for GioVfs {
         if super::taken(self, from, to)? {
             return Err(FsError::exists(to));
         }
+        self.rename_free(from, to)
+    }
+    fn rename_free(&self, from: &str, to: &str) -> R<()> {
+        self.check_write()?;
         let dest = self.file(to);
         if paths::parent(from) == paths::parent(to) {
             let name = paths::name(to);

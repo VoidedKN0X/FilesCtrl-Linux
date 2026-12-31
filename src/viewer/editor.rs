@@ -128,7 +128,7 @@ impl Src {
                 if v.read_only() {
                     return Err(FsError::new(t("Not allowed to save here. Use \"Save a copy\" instead.")));
                 }
-                crate::fs::write_all(&*v, &e.path, bytes)
+                crate::ops::whole::save(&*v, &e.path, bytes)
             }
             Src::Uri(f) => f
                 .replace_contents(bytes, None, false, gio::FileCreateFlags::NONE, gio::Cancellable::NONE)
@@ -273,7 +273,7 @@ fn editor(win: &Window, src: Src) {
                         Some(dir) => {
                             let v = registry::get(&dir.vfs)?;
                             let target = paths::join(&dir.path, &paths::unique(&dir.path, &name, |p| v.exists(p)));
-                            crate::fs::write_all(&*v, &target, &bytes).map_err(|e| FsError::new(format!("{}: {}", t("Couldn't create the copy"), e.msg)))?;
+                            crate::ops::whole::save(&*v, &target, &bytes).map_err(|e| FsError::new(format!("{}: {}", t("Couldn't create the copy"), e.msg)))?;
                             Ok(Some(dir))
                         }
                     }

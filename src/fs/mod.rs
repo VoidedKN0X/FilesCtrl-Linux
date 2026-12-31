@@ -277,6 +277,10 @@ pub trait Vfs: Send + Sync {
     fn delete(&self, path: &str, is_dir: bool) -> R<()>;
     /// Renames/moves within this file system.
     fn rename(&self, from: &str, to: &str) -> R<()>;
+    /// The same for one who has just seen that [to] is free: a server isn't asked for it again.
+    fn rename_free(&self, from: &str, to: &str) -> R<()> {
+        self.rename(from, to)
+    }
     fn set_modified(&self, _path: &str, _ms: i64) -> R<()> {
         Ok(())
     }

@@ -6,6 +6,7 @@
 
 pub mod checksums;
 pub mod plan;
+pub mod whole;
 
 use std::collections::{HashMap, HashSet};
 use std::io::Read;
@@ -78,6 +79,9 @@ pub struct Task {
     pausable: bool,
     cancel: AtomicBool,
     paused: AtomicBool,
+    /// The destination doesn't rename, or takes no hidden names (whole.rs).
+    straight: AtomicBool,
+    placed: whole::Placed,
     bytes_total: AtomicU64,
     bytes_done: AtomicU64,
     files_total: AtomicU64,
@@ -94,6 +98,24 @@ struct Inner {
 }
 
 impl Task {
+    fn new(title: String, uses: HashSet<String>, pausable: bool, retry: Option<Retry>) -> Task {
+        Task {
+            id: NEXT.fetch_add(1, Ordering::SeqCst),
+            title,
+            uses,
+            pausable,
+            cancel: AtomicBool::new(false),
+            paused: AtomicBool::new(false),
+            straight: AtomicBool::new(false),
+            placed: Default::default(),
+            bytes_total: AtomicU64::new(0),
+            bytes_done: AtomicU64::new(0),
+            files_total: AtomicU64::new(0),
+            files_done: AtomicU64::new(0),
+            inner: Mutex::new(Inner { state: State::Running, detail: t("Preparing…").into(), error: None, warnings: vec![] }),
+            retry,
+        }
+    }
     fn view(&self) -> TaskView {
         let i = self.inner.lock().unwrap();
         TaskView {
@@ -208,20 +230,7 @@ pub fn clear_finished() {
 }
 
 fn launch(title: String, touched: Vec<Location>, uses: HashSet<String>, pausable: bool, retry: Option<Retry>, work: impl FnOnce(&Task) -> R<()> + Send + 'static) -> Arc<Task> {
-    let task = Arc::new(Task {
-        id: NEXT.fetch_add(1, Ordering::SeqCst),
-        title,
-        uses,
-        pausable,
-        cancel: AtomicBool::new(false),
-        paused: AtomicBool::new(false),
-        bytes_total: AtomicU64::new(0),
-        bytes_done: AtomicU64::new(0),
-        files_total: AtomicU64::new(0),
-        files_done: AtomicU64::new(0),
-        inner: Mutex::new(Inner { state: State::Running, detail: t("Preparing…").into(), error: None, warnings: vec![] }),
-        retry,
-    });
+    let task = Arc::new(Task::new(title, uses, pausable, retry));
     {
         let mut l = TASKS.lock().unwrap();
         l.insert(0, task.clone());
@@ -436,9 +445,6 @@ fn copy_file(src: &dyn Vfs, e: &FileEntry, dst: &dyn Vfs, target: &str, t: &Task
             return Err(FsError::new(f("{name} couldn't be read to the end: {read} of {size} bytes. The original is untouched.", &[("name", &e.name), ("read", &n), ("size", &size)])));
         }
     }
-    if e.modified > 0 {
-        let _ = dst.set_modified(target, e.modified);
-    }
     if src.can_chmod() && dst.can_chmod() && e.mode & 0o777 != 0 {
         let _ = dst.chmod(target, e.mode & 0o777);
     }
@@ -447,7 +453,7 @@ fn copy_file(src: &dyn Vfs, e: &FileEntry, dst: &dyn Vfs, target: &str, t: &Task
 
 /// Puts [tmp] in the place of [old]: the old one goes only now that the new one is complete. Returns
 /// whether [source] is still there afterwards; when it isn't, it was the old one itself.
-fn swap_in(src: &dyn Vfs, source: &str, dst: &dyn Vfs, tmp: &str, old: &FileEntry, name: &str) -> R<bool> {
+fn swap_in(src: &dyn Vfs, source: &str, dst: &dyn Vfs, tmp: &str, old: &FileEntry, name: &str, t: &Task) -> R<bool> {
     let kept = || FsError::new(f("The new {name} couldn't be put in place; it's kept as {temporary}", &[("name", &name), ("temporary", &paths::name(tmp))]));
     if let Err(e) = delete_tree(dst, old, None) {
         // Only the answer may have got lost: when the old one is gone, it goes on. [tmp] is thrown away
@@ -465,7 +471,15 @@ fn swap_in(src: &dyn Vfs, source: &str, dst: &dyn Vfs, tmp: &str, old: &FileEntr
     }
     let left = lookup(src, source);
     if !matches!(move_within(dst, tmp, &old.path), Ok(true)) {
-        return Err(kept());
+        // (Known not to rename: its content goes over instead.)
+        let over = || -> R<()> {
+            copy_into(&mut dst.open_read(tmp)?, dst, &old.path, name, t)?;
+            remove_half(dst, tmp);
+            Ok(())
+        };
+        if !t.straight.load(Ordering::Relaxed) || over().is_err() {
+            return Err(kept());
+        }
     }
     Ok(left?.is_some())
 }
@@ -479,7 +493,9 @@ fn temporary(dst: &dyn Vfs, target: &str, t: &Task) -> R<String> {
 /// the new file is complete; without it, a file that isn't this job's own half one stays and the new
 /// one gets another name. True when the original may go in a move.
 fn put_file(src: &dyn Vfs, e: &FileEntry, dst: &dyn Vfs, target: &str, t: &Task, job: &JobRef, replace: bool) -> R<bool> {
-    let there = lookup(dst, target)?;
+    // (In a folder it just made, a server isn't asked before every file: [whole::put] looks before the rename anyway.)
+    let fresh = !t.straight.load(Ordering::Relaxed) && t.placed.is_new(target);
+    let there = if fresh { None } else { lookup(dst, target)? };
     let ours = there.as_ref().is_some_and(|x| job.lock().unwrap().left.get(target) == Some(&(x.size, x.modified)));
     let mut target = target.to_string();
     let bytes = match there {
@@ -489,9 +505,10 @@ fn put_file(src: &dyn Vfs, e: &FileEntry, dst: &dyn Vfs, target: &str, t: &Task,
                 t.warn(same_place_error(&e.name));
                 return Ok(false);
             }
+            // Whole first, then the old one goes. (Kept under this other name if it can't take its place in the end.)
             let tmp = temporary(dst, &target, t)?;
-            let n = copy_file(src, e, dst, &tmp, t)?;
-            let left = swap_in(src, &e.path, dst, &tmp, &x, &e.name)?;
+            let (tmp, n) = whole::put(dst, &tmp, t, whole::Taken::Number, &mut |p| copy_file(src, e, dst, p, t))?;
+            let left = swap_in(src, &e.path, dst, &tmp, &x, &e.name, t)?;
             let _ = dst.set_modified(&target, e.modified);
             if !left {
                 return Ok(false);
@@ -503,14 +520,34 @@ fn put_file(src: &dyn Vfs, e: &FileEntry, dst: &dyn Vfs, target: &str, t: &Task,
                 let dir = paths::parent(&target);
                 target = paths::join(&dir, &free_name(dst, &dir, &e.name)?);
             }
-            let r = copy_file(src, e, dst, &target, t);
-            let half = if r.is_err() { lookup(dst, &target).ok().flatten() } else { None };
-            let mut j = job.lock().unwrap();
-            match half {
-                Some(x) => j.left.insert(target.clone(), (x.size, x.modified)),
-                None => j.left.remove(&target),
+            // One that came there meanwhile.
+            let mut left = true;
+            let mut swap = |tmp: &str| -> R<()> {
+                let x = dst.stat(&target)?;
+                if x.is_dir {
+                    return Err(FsError::exists(&target));
+                }
+                left = swap_in(src, &e.path, dst, tmp, &x, &e.name, t)?;
+                Ok(())
             };
-            r?
+            let taken = if replace { whole::Taken::Replace(&mut swap) } else { whole::Taken::Number };
+            let r = if ours { copy_file(src, e, dst, &target, t).map(|n| (target.clone(), n)) } else { whole::put(dst, &target, t, taken, &mut |p| copy_file(src, e, dst, p, t)) };
+            // (A half one under the real name is only this job's where it wrote straight to it.)
+            let straight = ours || t.straight.load(Ordering::Relaxed);
+            let half = if r.is_err() && straight { lookup(dst, &target).ok().flatten() } else { None };
+            match half {
+                Some(x) => job.lock().unwrap().left.insert(target.clone(), (x.size, x.modified)),
+                None => job.lock().unwrap().left.remove(&target),
+            };
+            let (to, n) = r?;
+            target = to;
+            if e.modified > 0 {
+                let _ = dst.set_modified(&target, e.modified);
+            }
+            if !left {
+                return Ok(false);
+            }
+            n
         }
     };
     job.lock().unwrap().copied.insert(key(e), Copied { target, size: e.size, modified: e.modified, bytes });
@@ -540,9 +577,10 @@ fn copy_tree(src: &dyn Vfs, e: &FileEntry, dst: &dyn Vfs, target: &str, t: &Task
         match lookup(dst, target)? {
             None => {
                 dst.mkdir(target)?;
+                t.placed.made(target);
                 job.lock().unwrap().ours.insert(target.to_string());
             }
-            Some(x) if x.is_dir => {}
+            Some(x) if x.is_dir => whole::sweep(dst, target),
             Some(_) => return Err(FsError::exists(target)),
         }
         t.file_done();
@@ -638,7 +676,12 @@ pub fn paste(items: Vec<FileEntry>, dest: Location, mv: bool, conflict: Conflict
 /// One rename within a file system. The answer can get lost after the server did it, so on an error
 /// it looks where the item is. False: it wasn't moved.
 fn move_within(v: &dyn Vfs, from: &str, to: &str) -> R<bool> {
-    if v.rename(from, to).is_ok() {
+    moved(v, from, to, v.rename(from, to))
+}
+
+/// [r]: what the rename answered.
+fn moved(v: &dyn Vfs, from: &str, to: &str, r: R<()>) -> R<bool> {
+    if r.is_ok() {
         return Ok(true);
     }
     match lookup(v, from)? {
@@ -694,6 +737,7 @@ fn paste_job(items: Vec<FileEntry>, dest: Location, mv: bool, conflict: Conflict
                 return Err(FsError::new(if mv { f("Can't move {name} into itself", &[("name", &src.name)]) } else { f("Can't copy {name} into itself", &[("name", &src.name)]) }));
             }
         }
+        whole::prepare(&*dst, &dest.path, t);
         t.detail(t_("Counting files…"));
         let todo: Vec<&FileEntry> = items.iter().filter(|e| !job.lock().unwrap().moved.contains(&key(e))).collect();
         for src in &todo {
@@ -814,7 +858,7 @@ fn paste_job(items: Vec<FileEntry>, dest: Location, mv: bool, conflict: Conflict
                         }
                         return Err(e);
                     }
-                    may_go &= swap_in(&*sv, &src.path, &*dst, &tmp, &x, &src.name)?;
+                    may_go &= swap_in(&*sv, &src.path, &*dst, &tmp, &x, &src.name, t)?;
                 }
                 _ => copy_tree(&*sv, src, &*dst, &target, t, &job, replace, &mut arrived)?,
             }
@@ -971,19 +1015,23 @@ pub fn compress(items: Vec<FileEntry>, dest: Location, name: String, format: arc
             t.files_total.fetch_add(fl, Ordering::Relaxed);
         }
         let target = paths::join(&dest.path, &free_name(&*dst, &dest.path, &name)?);
-        let out = dst.open_write(&target)?;
-        let r: R<()> = (|| {
-            let mut sink = archive::writer(format, out, password.as_deref())?;
-            for e in &items {
-                walk(&*registry::get(&e.vfs)?, e, &e.name, t, &mut *sink)?;
+        whole::prepare(&*dst, &dest.path, t);
+        whole::put(&*dst, &target, t, whole::Taken::Number, &mut |p| {
+            let out = dst.open_write(p)?;
+            let r: R<()> = (|| {
+                let mut sink = archive::writer(format, out, password.as_deref())?;
+                for e in &items {
+                    walk(&*registry::get(&e.vfs)?, e, &e.name, t, &mut *sink)?;
+                }
+                t.detail(f("Uploading {name}", &[("name", &paths::name(&target))]));
+                sink.finish()
+            })();
+            if r.is_err() {
+                let _ = dst.delete(p, false);
             }
-            t.detail(f("Uploading {name}", &[("name", &paths::name(&target))]));
-            sink.finish()
-        })();
-        if r.is_err() {
-            let _ = dst.delete(&target, false);
-        }
-        r
+            r.map(|_| 0)
+        })
+        .map(|_| ())
     })
 }
 
@@ -1003,6 +1051,7 @@ pub fn extract(arc: FileEntry, dest: Location) -> Arc<Task> {
         } else {
             let r = paths::join(&dest.path, &free_name(&*dst, &dest.path, &a.base_name())?);
             dst.mkdir(&r)?;
+            t.placed.made(&r);
             r
         };
         let mut made: HashSet<String> = [root.clone()].into();
@@ -1010,8 +1059,9 @@ pub fn extract(arc: FileEntry, dest: Location) -> Arc<Task> {
         let d2 = dst.clone();
         let root2 = root.clone();
         let mut guard = plan::ExtractGuard::new(move || if remote { None } else { d2.space(&root2).map(|s| s.free) });
-        let mut created: Option<String> = None;
-        let r = a.for_each_entry(&mut |e, input| {
+        whole::prepare(&*dst, &dest.path, t);
+        let mut written: HashSet<String> = HashSet::new();
+        a.for_each_entry(&mut |e, input| {
             t.check()?;
             t.detail(e.name.clone());
             let rel = e.path.trim_start_matches('/');
@@ -1024,38 +1074,44 @@ pub fn extract(arc: FileEntry, dest: Location) -> Arc<Task> {
                     check_inside(&*dst, &d, &root, false)?;
                     if made.insert(d.clone()) && !dst.exists(&d) {
                         dst.mkdir(&d)?;
+                        t.placed.made(&d);
                     }
                 }
             }
             let Some(input) = input else { return Ok(()) };
             check_inside(&*dst, &target, &root, single)?;
-            created = Some(target.clone());
-            let mut out = dst.open_write(&target)?;
-            let mut stop = false;
-            let n = fs::copy_stream(input, &mut out, |n| {
-                t.add_bytes(n);
-                if guard.wrote(n) {
-                    stop = true;
-                    return false;
+            // The same name twice in an archive: the later one counts.
+            let mut again = |tmp: &str| -> R<()> {
+                dst.delete(&target, false)?;
+                dst.rename(tmp, &target).inspect_err(|_| _ = dst.delete(tmp, false))
+            };
+            let taken = if written.contains(&target) { whole::Taken::Replace(&mut again) } else { whole::Taken::Number };
+            let (target, _) = whole::put(&*dst, &target, t, taken, &mut |p| {
+                let mut out = dst.open_write(p)?;
+                let mut stop = false;
+                let r = fs::copy_stream(input, &mut out, |n| {
+                    t.add_bytes(n);
+                    if guard.wrote(n) {
+                        stop = true;
+                        return false;
+                    }
+                    t.check().is_ok()
+                })
+                .map_err(|err| if stop { FsError::new(f("{what} failed: no space left", &[("what", &e.name)])) } else { err })
+                .and_then(|n| out.finish().map(|_| n))
+                .and_then(|n| check_stored(&*dst, p, &e.name, n).map(|_| n));
+                if r.is_err() {
+                    let _ = dst.delete(p, false);
                 }
-                t.check().is_ok()
-            })
-            .map_err(|err| if stop { FsError::new(f("{what} failed: no space left", &[("what", &e.name)])) } else { err })?;
-            out.finish()?;
-            check_stored(&*dst, &target, &paths::name(&target), n)?;
-            created = None;
+                r
+            })?;
             if e.modified > 0 {
                 let _ = dst.set_modified(&target, e.modified);
             }
+            written.insert(target);
             t.file_done();
             Ok(())
-        });
-        if r.is_err() {
-            if let Some(c) = created {
-                let _ = dst.delete(&c, false);
-            }
-        }
-        r?;
+        })?;
         let (unsafe_names, links) = a.skipped();
         if unsafe_names > 0 {
             t.warn(plural(unsafe_names as i64, "Left out {n} entry with an unsafe name", "Left out {n} entries with unsafe names", &[]));
@@ -1188,8 +1244,15 @@ pub fn sync(src: Location, dst: Location, mirror: bool, confirmed: SyncPlan) -> 
             check_inside(&*to, &target, &dst.path, false)?;
             if !to.exists(&target) {
                 to.mkdir(&target)?;
+                t.placed.made(&target);
             }
             t.file_done();
+        }
+        if !(p.copy.is_empty() && p.update.is_empty()) {
+            whole::prepare(&*to, &dst.path, t);
+        }
+        for dir in p.copy.iter().chain(&p.update).map(|r| paths::parent(&paths::join(&dst.path, r))).collect::<HashSet<_>>() {
+            whole::sweep(&*to, &dir);
         }
         for rel in p.copy.iter().chain(p.update.iter()) {
             t.check()?;
@@ -1229,6 +1292,7 @@ pub fn save_incoming(items: Vec<Incoming>, dest: Location) -> Arc<Task> {
             t.bytes_total.store(sizes.iter().map(|s| s.unwrap_or(0)).sum(), Ordering::Relaxed);
         }
         let count = items.len();
+        whole::prepare(&*dst, &dest.path, t);
         for item in items {
             t.check()?;
             let (name, mut input): (String, Box<dyn Read>) = match &item {
@@ -1256,7 +1320,7 @@ pub fn save_incoming(items: Vec<Incoming>, dest: Location) -> Arc<Task> {
             }
             let target = paths::join(&dest.path, &free_name(&*dst, &dest.path, &name)?);
             check_inside(&*dst, &target, &dest.path, false)?;
-            if let Err(e) = copy_into(&mut input, &*dst, &target, &paths::name(&target), t) {
+            if let Err(e) = whole::put(&*dst, &target, t, whole::Taken::Number, &mut |p| copy_into(&mut input, &*dst, p, &name, t)) {
                 if count == 1 || e.kind == ErrKind::Cancelled {
                     return Err(e);
                 }

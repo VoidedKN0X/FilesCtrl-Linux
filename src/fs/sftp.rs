@@ -928,6 +928,11 @@ impl Vfs for SftpVfs {
         if super::taken(self, &a, &b)? {
             return Err(FsError::exists(&b));
         }
+        self.rename_free(from, to)
+    }
+    fn rename_free(&self, from: &str, to: &str) -> R<()> {
+        self.check_write()?;
+        let (a, b) = (self.vpath(from), self.vpath(to));
         let rb = {
             let s = self.s.lock().unwrap();
             s.conn.as_ref().map(|c| self.remote(&c.root, &b))

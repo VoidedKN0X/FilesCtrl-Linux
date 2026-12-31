@@ -666,6 +666,11 @@ impl Vfs for NfsVfs {
         if super::taken(self, &a, &b)? {
             return Err(FsError::exists(&b));
         }
+        self.rename_free(from, to)
+    }
+    fn rename_free(&self, from: &str, to: &str) -> R<()> {
+        self.check_write()?;
+        let (a, b) = (self.path(from), self.path(to));
         let (ca, cb) = (cstr(&a)?, cstr(&b)?);
         self.call(t("Renaming"), Some(&a), false, |h| rc0(unsafe { nfs_rename(h, ca.as_ptr(), cb.as_ptr()) }))
     }

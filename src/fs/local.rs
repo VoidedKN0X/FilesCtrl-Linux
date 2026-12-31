@@ -112,6 +112,23 @@ pub fn set_times(path: &str, ms: i64) -> R<()> {
     Ok(())
 }
 
+/// Renames, and fails with EEXIST when something is at [to], also when it came there this moment.
+fn rename_new(from: &str, to: &str) -> std::io::Result<()> {
+    // (Only the letter case changes: on a card that ignores it, both are the same file.)
+    if from.to_lowercase() != to.to_lowercase() {
+        let (a, b) = (std::ffi::CString::new(from)?, std::ffi::CString::new(to)?);
+        if unsafe { libc::syscall(libc::SYS_renameat2, libc::AT_FDCWD, a.as_ptr(), libc::AT_FDCWD, b.as_ptr(), libc::RENAME_NOREPLACE) } == 0 {
+            return Ok(());
+        }
+        let e = std::io::Error::last_os_error();
+        // Not every file system knows that kind of rename.
+        if !matches!(e.raw_os_error(), Some(libc::EINVAL | libc::ENOSYS | libc::ENOTSUP)) {
+            return Err(e);
+        }
+    }
+    fs::rename(from, to)
+}
+
 impl Vfs for LocalVfs {
     fn id(&self) -> String {
         ID.into()
@@ -191,8 +208,10 @@ impl Vfs for LocalVfs {
         if super::taken(self, from, to)? {
             return Err(FsError::exists(to));
         }
-        fs::rename(from, to).map_err(|e| {
-            if e.raw_os_error() == Some(libc::EXDEV) {
+        rename_new(from, to).map_err(|e| {
+            if e.raw_os_error() == Some(libc::EEXIST) {
+                FsError::exists(to)
+            } else if e.raw_os_error() == Some(libc::EXDEV) {
                 FsError::new(t("Different volume"))
             } else {
                 FsError::new(crate::i18n::f("Couldn't rename: {error}", &[("error", &FsError::from_io(e, t("Renaming"), from))]))

@@ -64,7 +64,7 @@ pub fn open(w: &Window, name: &str) {
             }
         }
         "picker" => crate::ui::picker::pick_folder(w, "Test", "OK", None, true, std::rc::Rc::new(|_l: Location| {})),
-        // jobs:<file> — copies and moves one after the other, each line "mv|cp from>>to keep|replace|skip",
+        // jobs:<file> — copies and moves one after the other, each line "mv|cp|un (unpack) from>>to keep|replace|skip",
         // "again" (Try again) or "mode x" (written to <file>.mode, for the stand-in server).
         #[cfg(feature = "testhooks")]
         "jobs" => {
@@ -117,7 +117,11 @@ pub fn open(w: &Window, name: &str) {
                                 "skip" => crate::ops::Conflict::Skip,
                                 _ => crate::ops::Conflict::KeepBoth,
                             };
-                            crate::ops::paste(vec![e], b, *what == "mv", c);
+                            if *what == "un" {
+                                drop(crate::ops::extract(e, b));
+                            } else {
+                                crate::ops::paste(vec![e], b, *what == "mv", c);
+                            }
                         }
                         _ => continue,
                     }

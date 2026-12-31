@@ -89,7 +89,7 @@ fn watch_copy(win: &Window, copy: &gio::File, e: &FileEntry) {
             let r = rt::thread(move || -> Result<(), FsError> {
                 let bytes = std::fs::read(&path).map_err(|err| FsError::from_io(err, t("Reading"), &e3.name))?;
                 let v = registry::get(&e3.vfs)?;
-                crate::fs::write_all(&*v, &e3.path, &bytes)
+                crate::ops::whole::save(&*v, &e3.path, &bytes)
             })
             .await;
             match r {
