@@ -4,6 +4,10 @@ What changed in each release of FilesCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FilesCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.37 (2026-12-31)
+
+**Fixed:** **Small pictures of videos come again.** On the Fairphone 6, a folder with a video of for example 640x352, 640x480 or 1920x800 showed no small picture for any of its videos, because the phone's video decoder can't take a jump at such sizes. The small pictures are now made without that decoder. After a window to save a file, the app could now and then close by itself; that is fixed. Tested on a Fairphone 6 with made-up videos (also 4K): all small pictures come; the update from 1.0.36 with a PIN, a wrong and the right PIN. On a PC with the phone's system: 400 starts with and without a PIN.
+
 ## v1.0.36 (2026-12-30)
 
 **Fixed: servers and the vault wait for the keyring's password.** When the phone asks for the keyring's password and you take longer than about 15 seconds to type it, the page now loads by itself afterwards. Before, it said that the password couldn't be read. "Try again" asks for the keyring's password once more, and FilesCtrl's window no longer stands still while that question is open.
