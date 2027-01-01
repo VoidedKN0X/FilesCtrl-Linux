@@ -96,6 +96,9 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.39" date="2027-01-01">
+      <url type="details">https://github.com/VoidedKN0X/FilesCtrl-Linux/releases/tag/v1.0.39</url>
+    </release>
     <release version="1.0.38" date="2026-12-31">
       <url type="details">https://github.com/VoidedKN0X/FilesCtrl-Linux/releases/tag/v1.0.38</url>
     </release>

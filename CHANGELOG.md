@@ -4,6 +4,20 @@ What changed in each release of FilesCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FilesCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.39 (2027-01-01)
+
+**Adding a server.** A port over 65535 and a time limit under 2 or over 120 seconds are marked in red and can't be saved; before, they were changed without a word. Left empty, the field stands for the usual value. When you choose a jump host, the sheet now shows why a server isn't offered; that sentence sat below its edge. With large text the titles beside the SSH key and the NFS version are no longer squeezed into single letters.
+
+**No hidden leftovers after "keep both".** When copying a folder was cut off and you copied it again and chose to keep both, hidden half files of the first copy stayed behind. They are now removed, except those another copy is still writing.
+
+**Easier to compare a certificate.** Its fingerprint is shown in groups of four, and a line no longer ends in the middle of one.
+
+**Smaller things.** In German, French and Dutch the numbers in the details of a photo have a comma. In French the size in bytes is split with spaces, not with points.
+
+**Settings saved for the first time are always kept.** Rarely, a file that was read at the very moment it was first saved counted as unreadable until the next start. That was found in a test, never seen in the app.
+
+Seen on a PC with the phone's system: the page for a server with wrong, right and empty numbers; all its fields for SMB, SFTP, FTP, WebDAV and NFS saved and opened again; a jump host chosen, kept and taken away; 17 pages in German and French on a screen of 360 points, also with larger text; starting with the app lock's file cut short, missing and damaged: FilesCtrl stayed locked; the leftovers in an automatic test with folders that were copied before; 400 starts, half of them on one processor core and half of them with the app lock on. On a Fairphone 6: the update from the version before with a PIN, a wrong and the right PIN, and five locked starts. Not seen on the phone itself: the page for a server.
+
 ## v1.0.38 (2026-12-31)
 
 **A file has its name only once it is whole.** When FilesCtrl was closed, or the phone went off, in the middle of a copy, a move, packing or unpacking, half a file was left that looked like the real one. All versions up to 1.0.37 had this. Now FilesCtrl writes under a hidden name first and gives the real name at the end; what a job cut off in the middle leaves behind is hidden and goes away with the next job in that folder. In a move the original was, and is, only deleted once the new file is whole. FilesCtrl can't tell which older files are such halves: if a copy was cut off once, compare the sizes.
