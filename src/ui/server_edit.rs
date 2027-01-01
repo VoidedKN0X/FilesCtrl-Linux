@@ -258,35 +258,82 @@ impl Form {
         info(self.win.widget(), t("Network"), text);
     }
 
-    /// WebDAV: an address pasted as a URL ("http://nas:8080/dav") sets HTTPS, the port and the path.
-    fn normalize_address(&self) {
-        if self.type_.get() != Proto::WebDav {
-            return;
+    /// An address written as a URL ("http://nas:8080/dav", "sftp://alex@nas:2222/home/alex", "\\\\nas\\photos") is
+    /// taken apart into the fields it belongs to. What is filled in already stays. While the form is still being
+    /// filled in (not [done]), an address of another kind waits: its kind may be chosen next.
+    fn normalize_address(&self, done: bool) {
+        let Some(a) = split_address(&self.host.text(), self.type_.get()).filter(|a| done || a.same_kind) else { return };
+        if let Some(on) = a.secure {
+            self.set_switch(&self.secure, on);
         }
-        let raw = self.host.text().trim().to_string();
-        let lower = raw.to_lowercase();
-        if !lower.starts_with("http://") && !lower.starts_with("https://") {
-            return;
+        if a.port > 0 {
+            self.port.set_text(&a.port.to_string());
         }
-        let Ok(u) = glib::Uri::parse(&raw, glib::UriFlags::NONE) else { return };
-        let Some(h) = u.host() else { return };
-        self.set_switch(&self.secure, u.scheme().eq_ignore_ascii_case("https"));
-        self.host.set_text(&h);
-        if u.port() > 0 {
-            self.port.set_text(&u.port().to_string());
+        for (field, v) in [(&self.path, &a.path), (&self.username, &a.user), (self.password.upcast_ref(), &a.password)] {
+            if !v.is_empty() && field.text().trim().is_empty() {
+                field.set_text(v);
+            }
         }
-        let p = u.path().to_string();
-        if p != "/" && !p.is_empty() && self.path.text().trim().is_empty() {
-            self.path.set_text(p.trim_end_matches('/'));
-        }
+        self.host.set_text(&a.host);
     }
+}
+
+/// The parts of a server address that was written as a URL.
+#[derive(Debug, Default, PartialEq)]
+struct Address {
+    /// It is an address of the chosen kind.
+    same_kind: bool,
+    host: String,
+    port: u32,
+    path: String,
+    user: String,
+    password: String,
+    /// HTTPS or FTPS, where the address says so.
+    secure: Option<bool>,
+}
+
+/// None for a plain name or number. An address of another kind ("https://nas:5001" for a Windows share)
+/// gives only its host: the rest of it belongs to that other service.
+fn split_address(raw: &str, ty: Proto) -> Option<Address> {
+    let raw = raw.trim();
+    let windows = raw.starts_with("\\\\");
+    let raw = if windows { format!("smb:{}", raw.replace('\\', "/")) } else { raw.to_string() };
+    if !raw.contains("://") {
+        return None;
+    }
+    // (With the password apart, as it may have a colon in it.)
+    let u = glib::Uri::parse(&raw, glib::UriFlags::HAS_PASSWORD).ok()?;
+    let host = u.host().filter(|h| !h.is_empty())?.to_string();
+    let (kind, secure) = match u.scheme().to_lowercase().as_str() {
+        "http" | "dav" => (Proto::WebDav, Some(false)),
+        "https" | "davs" => (Proto::WebDav, Some(true)),
+        "ftp" => (Proto::Ftp, None),
+        "ftps" => (Proto::Ftp, Some(true)),
+        "sftp" | "ssh" => (Proto::Sftp, None),
+        "smb" | "cifs" => (Proto::Smb, None),
+        "nfs" => (Proto::Nfs, None),
+        _ => return Some(Address { host, ..Default::default() }),
+    };
+    if kind != ty {
+        return Some(Address { host, ..Default::default() });
+    }
+    let path = u.path().trim_end_matches('/').to_string();
+    Some(Address {
+        same_kind: true,
+        host,
+        port: u.port().max(0) as u32,
+        path: if ty == Proto::Smb { path.trim_start_matches('/').to_string() } else { path },
+        user: u.user().map(String::from).unwrap_or_default(),
+        password: u.password().map(String::from).unwrap_or_default(),
+        secure,
+    })
 }
 
 type F = Rc<Form>;
 
 /// Runs [then] with the built server, after the one-time "unencrypted connection" question for plain HTTP or FTP.
 fn with_http_ok(fm: &F, then: Rc<dyn Fn(NetServer)>) {
-    fm.normalize_address();
+    fm.normalize_address(true);
     let s = fm.build_server();
     if !(s.is_plain_http() || s.is_plain_ftp()) || s.plain_accepted() {
         then(s);
@@ -514,6 +561,7 @@ pub fn open(win: &Window, id: Option<&str>) {
                 if !fm.existing {
                     fm.set_switch(&fm.secure, p == Proto::WebDav);
                 }
+                fm.normalize_address(false);
                 clear(&fm.result);
                 fm.result.set_visible(false);
             }
@@ -542,6 +590,18 @@ pub fn open(win: &Window, id: Option<&str>) {
             fm.update();
         }
     });
+    // Taken apart as soon as the field is left, so that it can be looked at before it is used.
+    let left = gtk::EventControllerFocus::new();
+    let w = Rc::downgrade(&fm);
+    left.connect_leave(move |_| {
+        let w = w.clone();
+        glib::idle_add_local_once(move || {
+            if let Some(fm) = w.upgrade() {
+                fm.normalize_address(false);
+            }
+        });
+    });
+    fm.host.add_controller(left);
     let w = Rc::downgrade(&fm);
     fm.find_btn.connect_clicked(move |b| {
         let Some(fm) = w.upgrade() else { return };
@@ -561,6 +621,7 @@ pub fn open(win: &Window, id: Option<&str>) {
     let w = Rc::downgrade(&fm);
     fm.exports_btn.connect_clicked(move |b| {
         let Some(fm) = w.upgrade() else { return };
+        fm.normalize_address(true);
         let host = fm.host.text().trim().to_string();
         if host.is_empty() {
             return;
@@ -846,6 +907,45 @@ fn close(fm: &F) {
             nav.pop();
         } else {
             nav.remove(&p);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn split(raw: &str, ty: Proto) -> Address {
+        split_address(raw, ty).unwrap()
+    }
+
+    #[test]
+    fn an_address_written_as_a_url() {
+        let a = |host: &str, port: u32, path: &str, user: &str, secure: Option<bool>| Address { same_kind: true, host: host.into(), port, path: path.into(), user: user.into(), password: String::new(), secure };
+        assert_eq!(split(" https://nas.local/dav/ ", Proto::WebDav), a("nas.local", 0, "/dav", "", Some(true)));
+        assert_eq!(split("HTTP://nas:8080/", Proto::WebDav), a("nas", 8080, "", "", Some(false)));
+        assert_eq!(split("sftp://alex@nas:2222/home/alex", Proto::Sftp), a("nas", 2222, "/home/alex", "alex", None));
+        assert_eq!(split("smb://nas/photos/2026", Proto::Smb), a("nas", 0, "photos/2026", "", None));
+        assert_eq!(split("\\\\nas\\photos", Proto::Smb), a("nas", 0, "photos", "", None));
+        assert_eq!(split("ftps://nas", Proto::Ftp), a("nas", 0, "", "", Some(true)));
+        assert_eq!(split("nfs://192.0.2.5/mnt/tank", Proto::Nfs), a("192.0.2.5", 0, "/mnt/tank", "", None));
+        assert_eq!(split("sftp://[2001:db8::5]:22", Proto::Sftp), a("2001:db8::5", 22, "", "", None));
+        let b = split("ftp://alex:p%3Aw@nas", Proto::Ftp);
+        assert_eq!((b.user.as_str(), b.password.as_str(), b.secure), ("alex", "p:w", None));
+    }
+
+    #[test]
+    fn an_address_of_another_kind_gives_its_host_only() {
+        for ty in [Proto::Smb, Proto::Sftp, Proto::Nfs, Proto::Ftp] {
+            assert_eq!(split("https://alex@nas.local:5001/webman", ty), Address { host: "nas.local".into(), ..Default::default() });
+        }
+        assert_eq!(split("afp://nas/x", Proto::Smb).host, "nas");
+    }
+
+    #[test]
+    fn a_plain_address_stays() {
+        for raw in ["nas", "nas.local", "192.0.2.5", "2001:db8::5", "", "https://", "://x"] {
+            assert_eq!(split_address(raw, Proto::WebDav), None, "{raw}");
         }
     }
 }

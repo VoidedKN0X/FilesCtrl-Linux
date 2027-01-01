@@ -246,3 +246,4 @@ headerbar.ctrl-backbar .square-button image { -gtk-icon-size: 20px; }
 
 /* Messages above the floating tab bar. */
 toastoverlay.above-bar > toast { margin-bottom: 76px; }
+toastoverlay > toast { border-radius: 26px; }
