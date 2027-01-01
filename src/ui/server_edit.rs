@@ -91,6 +91,15 @@ fn digits(row: &adw::EntryRow, max: usize) {
     });
 }
 
+/// A field for a number within `range`, or left empty: anything else is marked as wrong, and nothing is saved.
+fn right(row: &adw::EntryRow, range: std::ops::RangeInclusive<u32>) -> bool {
+    let text = row.text();
+    let ok = text.trim().is_empty() || text.trim().parse::<u32>().is_ok_and(|n| range.contains(&n));
+    if ok { row.remove_css_class("error") } else { row.add_css_class("error") }
+    row.upcast_ref::<gtk::Widget>().update_state(&[gtk::accessible::State::Invalid(if ok { gtk::AccessibleInvalidState::False } else { gtk::AccessibleInvalidState::True })]);
+    ok
+}
+
 fn hint(text: &str) -> gtk::Label {
     let l = label(text, &["dim-label", "caption"]);
     l.set_margin_start(6);
@@ -108,7 +117,7 @@ impl Form {
             type_: ty,
             name: self.name.text().trim().to_string(),
             host: self.host.text().trim().to_string(),
-            port: self.port.text().parse::<u32>().ok().map(|p| p.min(65535) as u16).unwrap_or(0),
+            port: self.port.text().trim().parse().unwrap_or(0),
             path: if ty == Proto::Nfs && path.is_empty() { "/".into() } else { path },
             username: self.username.text().trim().to_string(),
             password: self.password.text().to_string(),
@@ -123,11 +132,11 @@ impl Form {
             insecure_tls: insecure,
             http_accepted_host: if matches!(ty, Proto::WebDav | Proto::Ftp) && !secure { self.http_ok_host.borrow().trim().to_string() } else { String::new() },
             read_only: self.read_only.is_active(),
-            timeout_sec: self.timeout.text().parse::<u32>().map(|v| v.clamp(2, 120)).unwrap_or(10),
+            timeout_sec: self.timeout.text().trim().parse::<u32>().map(|v| v.clamp(2, 120)).unwrap_or(10),
             version: self.version.get(),
             uid: self.uid.text().parse().unwrap_or(1000),
             gid: self.gid.text().parse().unwrap_or(1000),
-            mount_port: self.mount_port.text().parse::<u32>().ok().map(|p| p.min(65535) as u16).unwrap_or(0),
+            mount_port: self.mount_port.text().trim().parse().unwrap_or(0),
             jump_id: if ty == Proto::Sftp { self.jump_id.borrow().clone() } else { String::new() },
             ..self.base.clone()
         }
@@ -135,7 +144,10 @@ impl Form {
 
     fn valid(&self) -> bool {
         let ty = self.type_.get();
-        !self.host.text().trim().is_empty()
+        // (All of them, so that each wrong one is marked.)
+        let numbers = [right(&self.port, 0..=65535), right(&self.mount_port, 0..=65535), right(&self.timeout, 2..=120)];
+        (numbers[0] && (numbers[1] || ty != Proto::Nfs) && numbers[2])
+            && !self.host.text().trim().is_empty()
             && (ty != Proto::Nfs || (self.uid.text().parse::<u32>().is_ok() && self.gid.text().parse::<u32>().is_ok()))
             && (ty != Proto::Smb || self.guest.is_active() || !self.username.text().trim().is_empty())
     }
@@ -219,7 +231,7 @@ impl Form {
         self.key_row.set_visible(sftp);
         self.key_row.set_title(if has_key { t("Private key loaded") } else { t("No private key") });
         self.key_remove.set_visible(has_key);
-        self.key_choose.set_label(if has_key { t("Replace") } else { t("Choose key") });
+        self.key_choose.set_label(if has_key { t("Replace") } else { t("Choose") });
         self.jump_row.set_visible(sftp);
         self.jump_hint.set_visible(sftp);
         let jid = self.jump_id.borrow().clone();
@@ -460,7 +472,7 @@ pub fn open(win: &Window, id: Option<&str>) {
         },
         key_row: adw::ActionRow::builder().title(t("No private key")).build(),
         key_remove: gtk::Button::builder().label(t("Remove")).css_classes(["flat"]).valign(gtk::Align::Center).build(),
-        key_choose: gtk::Button::builder().label(t("Choose key")).css_classes(["outline-button", "small"]).valign(gtk::Align::Center).build(),
+        key_choose: gtk::Button::builder().label(t("Choose")).css_classes(["outline-button", "small"]).valign(gtk::Align::Center).build(),
         private_key: RefCell::new(b.private_key.clone()),
         jump_row: adw::ActionRow::builder().title(t("Jump host")).build(),
         jump_id: RefCell::new(b.jump_id.clone()),
@@ -472,7 +484,7 @@ pub fn open(win: &Window, id: Option<&str>) {
         domain: entry_row(&format!("{} ({})", t("Domain / workgroup"), t("usually empty")), &b.domain),
         mount_port: entry_row(&format!("{} ({})", t("Mount port (v3)"), t("auto")), &if b.mount_port > 0 { b.mount_port.to_string() } else { String::new() }),
         mount_hint: adw::ActionRow::builder().subtitle(t("Set the port above and this one for servers without rpcbind/portmap.")).subtitle_lines(0).build(),
-        timeout: entry_row(t("Timeout (seconds)"), &b.timeout_sec.to_string()),
+        timeout: entry_row(&format!("{}, 2–120", t("Timeout (seconds)")), &b.timeout_sec.to_string()),
         http_ok_host: RefCell::new(b.http_accepted_host.clone()),
         test_btn: gtk::Button::builder().label(t("Test connection")).css_classes(["accent-button"]).build(),
         result: vbox(0),
@@ -518,7 +530,7 @@ pub fn open(win: &Window, id: Option<&str>) {
     fm.host.set_input_purpose(gtk::InputPurpose::Url);
     fm.host.add_suffix(&fm.find_btn);
     g.add(&fm.host);
-    digits(&fm.port, 5);
+    fm.port.set_input_purpose(gtk::InputPurpose::Digits);
     g.add(&fm.port);
     fm.path.add_suffix(&fm.exports_btn);
     g.add(&fm.path);
@@ -621,9 +633,8 @@ pub fn open(win: &Window, id: Option<&str>) {
 
     // ----- NFS -----
     let vrow = adw::ActionRow::builder().title(t("NFS version")).subtitle(t("Auto tries NFSv3 first, then NFSv4.")).subtitle_lines(0).build();
-    let vbox_ = hbox(0);
-    vbox_.add_css_class("linked");
-    vbox_.set_valign(gtk::Align::Center);
+    // Under the text, not beside it: with large text four buttons leave the title no room.
+    let versions = gtk::FlowBox::builder().selection_mode(gtk::SelectionMode::None).column_spacing(8).row_spacing(8).max_children_per_line(4).homogeneous(false).margin_start(8).margin_end(8).margin_top(8).margin_bottom(8).build();
     for (v, l) in [(0u32, t("Auto")), (3, "v3"), (4, "v4.0"), (42, "v4.2")] {
         let tb = mk_toggle(l);
         let w = Rc::downgrade(&fm);
@@ -637,17 +648,17 @@ pub fn open(win: &Window, id: Option<&str>) {
             }
             fm.update();
         });
-        vbox_.append(&tb);
+        versions.append(&tb);
         fm.version_buttons.borrow_mut().push((v, tb));
     }
-    vrow.add_suffix(&vbox_);
     fm.nfs_group.add(&vrow);
+    fm.nfs_group.add(&adw::PreferencesRow::builder().activatable(false).focusable(false).child(&versions).build());
     digits(&fm.uid, 10);
     digits(&fm.gid, 10);
     fm.nfs_group.add(&fm.uid);
     fm.nfs_group.add(&fm.gid);
     col.append(&fm.nfs_group);
-    for r in [&fm.uid, &fm.gid, &fm.username] {
+    for r in [&fm.uid, &fm.gid, &fm.username, &fm.port, &fm.mount_port, &fm.timeout] {
         let w = Rc::downgrade(&fm);
         r.connect_changed(move |_| {
             if let Some(fm) = w.upgrade() {
@@ -733,29 +744,11 @@ pub fn open(win: &Window, id: Option<&str>) {
         }
         let sel = fm.jump_id.borrow().clone();
         let fm2 = fm.clone();
-        let d = choice_sheet(fm.win.widget(), t("Jump host"), options, Some(sel), move |id| {
+        let foot = t("Only saved SFTP servers that connect directly can be a jump host. Open a server once first, so its host key is confirmed.");
+        choice_sheet_foot(fm.win.widget(), t("Jump host"), options, Some(sel), Some(foot), move |id| {
             fm2.jump_id.replace(id);
             fm2.update();
         });
-        // The footer under the choices.
-        if let Some(list) = find_list(&d.upcast_ref::<gtk::Widget>().clone()) {
-            let foot = label(t("Only saved SFTP servers that connect directly can be a jump host. Open a server once first, so its host key is confirmed."), &["dim-label", "caption"]);
-            foot.set_margin_start(18);
-            foot.set_margin_end(18);
-            foot.set_margin_bottom(16);
-            if let Some(parent) = list.parent().and_downcast::<gtk::Box>() {
-                parent.append(&foot);
-            } else if let Some(vp) = list.parent() {
-                // The list sits straight in the scrolled window: wrap the footer after it.
-                let b = vbox(0);
-                if let Some(sc) = vp.parent().and_downcast::<gtk::ScrolledWindow>() {
-                    sc.set_child(None::<&gtk::Widget>);
-                    b.append(&list);
-                    b.append(&foot);
-                    sc.set_child(Some(&b));
-                }
-            }
-        }
     });
     let w = Rc::downgrade(&fm);
     forget_key.connect_clicked(move |_| {
@@ -772,10 +765,10 @@ pub fn open(win: &Window, id: Option<&str>) {
     col.append(&g);
     let adv = adw::ExpanderRow::builder().title(t("Advanced")).expanded(b.mount_port > 0 || b.timeout_sec != 10 || !b.domain.trim().is_empty()).build();
     adv.add_row(&fm.domain);
-    digits(&fm.mount_port, 5);
+    fm.mount_port.set_input_purpose(gtk::InputPurpose::Digits);
     adv.add_row(&fm.mount_port);
     adv.add_row(&fm.mount_hint);
-    digits(&fm.timeout, 3);
+    fm.timeout.set_input_purpose(gtk::InputPurpose::Digits);
     adv.add_row(&fm.timeout);
     let g = group(None, None);
     g.add(&adv);
@@ -855,19 +848,4 @@ fn close(fm: &F) {
             nav.remove(&p);
         }
     }
-}
-
-/// The ListBox inside a sheet made by [choice_sheet].
-fn find_list(w: &gtk::Widget) -> Option<gtk::ListBox> {
-    if let Ok(l) = w.clone().downcast::<gtk::ListBox>() {
-        return Some(l);
-    }
-    let mut c = w.first_child();
-    while let Some(x) = c {
-        if let Some(l) = find_list(&x) {
-            return Some(l);
-        }
-        c = x.next_sibling();
-    }
-    None
 }

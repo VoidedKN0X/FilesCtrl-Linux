@@ -9,7 +9,7 @@ use std::sync::{Mutex, OnceLock};
 use std::sync::atomic::Ordering;
 
 use super::{Task, copy_into, free_name, lookup, move_within, moved, remove_half, swap_in, temporary};
-use crate::fs::{FsError, R, Vfs, paths};
+use crate::fs::{FileEntry, FsError, R, Vfs, paths};
 use crate::i18n::f;
 
 /// Chosen once for this installation.
@@ -78,7 +78,30 @@ fn is_part(name: &str) -> bool {
 
 /// Takes away the part files in [dir] that no copy will finish any more.
 pub fn sweep(dst: &dyn Vfs, dir: &str) {
-    for e in dst.list(dir).unwrap_or_default() {
+    sweep_list(dst, &dst.list(dir).unwrap_or_default());
+}
+
+/// The same when [e] gets another name, as there is a folder [taken] already: that one may be an earlier copy of it that
+/// was cut off. Looks in it, and in those folders in it that [e] has too.
+pub fn sweep_like(src: &dyn Vfs, e: &FileEntry, dst: &dyn Vfs, taken: &str, t: &Task) {
+    if t.check().is_err() {
+        return;
+    }
+    let there = dst.list(taken).unwrap_or_default();
+    sweep_list(dst, &there);
+    let folder = |x: &&FileEntry| x.is_dir && !x.is_link;
+    if !there.iter().any(|x| folder(&x)) {
+        return;
+    }
+    for c in src.list(&e.path).unwrap_or_default().iter().filter(folder) {
+        if let Some(x) = there.iter().filter(folder).find(|x| x.name == c.name) {
+            sweep_like(src, c, dst, &x.path, t);
+        }
+    }
+}
+
+fn sweep_list(dst: &dyn Vfs, there: &[FileEntry]) {
+    for e in there {
         if !is_part(&e.name) || e.is_dir || e.is_link {
             continue;
         }

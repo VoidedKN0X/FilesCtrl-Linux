@@ -796,7 +796,12 @@ fn paste_job(items: Vec<FileEntry>, dest: Location, mv: bool, conflict: Conflict
                             t.file_done();
                             continue;
                         }
-                        Conflict::KeepBoth => target = paths::join(&dest.path, &free_name(&*dst, &dest.path, &src.name)?),
+                        Conflict::KeepBoth => {
+                            if existing.is_dir && !existing.is_link && src.is_dir && !src.is_link {
+                                whole::sweep_like(&*sv, src, &*dst, &existing.path, t);
+                            }
+                            target = paths::join(&dest.path, &free_name(&*dst, &dest.path, &src.name)?)
+                        }
                         Conflict::Replace => {
                             replace = true;
                             if !(existing.is_dir && src.is_dir) {

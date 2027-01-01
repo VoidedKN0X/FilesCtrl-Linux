@@ -387,11 +387,23 @@ fn wrap_title(w: &gtk::Widget) {
 
 /// Picks one of [options] in a bottom sheet (ChoiceSheet); the current one has a check mark.
 pub fn choice_sheet<T: Clone + PartialEq + 'static>(parent: &impl IsA<gtk::Widget>, title: &str, options: Vec<(T, String)>, selected: Option<T>, on: impl Fn(T) + 'static) -> adw::Dialog {
+    choice_sheet_foot(parent, title, options, selected, None, on)
+}
+
+/// The same with an explanation under the choices.
+pub fn choice_sheet_foot<T: Clone + PartialEq + 'static>(parent: &impl IsA<gtk::Widget>, title: &str, options: Vec<(T, String)>, selected: Option<T>, foot: Option<&str>, on: impl Fn(T) + 'static) -> adw::Dialog {
     let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["boxed-list"]).margin_start(12).margin_end(12).margin_bottom(16).build();
     let d = adw::Dialog::builder().content_width(sheet_width(parent, 480)).title(title).build();
     let tv = adw::ToolbarView::new();
     tv.add_top_bar(&adw::HeaderBar::new());
-    let sc = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).max_content_height(560).child(&list).build();
+    let sc = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).max_content_height(560).build();
+    let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    content.append(&list);
+    if let Some(foot) = foot {
+        let l = gtk::Label::builder().label(foot).wrap(true).xalign(0.0).css_classes(["dim-label", "caption"]).margin_start(18).margin_end(18).margin_bottom(16).build();
+        content.append(&l);
+    }
+    sc.set_child(Some(&content));
     tv.set_content(Some(&sc));
     d.set_child(Some(&tv));
     let on = Rc::new(on);

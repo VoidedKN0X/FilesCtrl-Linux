@@ -57,6 +57,11 @@ pub fn hex_colons(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02X}")).collect::<Vec<_>>().join(":")
 }
 
+/// The same for showing it: compared by eye, so in groups of four, and a line never ends inside one.
+pub fn in_fours(fingerprint: &str) -> String {
+    fingerprint.split(':').collect::<Vec<_>>().chunks(4).map(|c| c.join(":")).collect::<Vec<_>>().join(" ")
+}
+
 pub fn connect(host: &str, port: u16, timeout: u32) -> R<TcpStream> {
     let addrs: Vec<_> = (host, port).to_socket_addrs().map_err(|_| FsError::new(f("Unknown server address {host}", &[("host", &host)])))?.collect();
     let mut last = None;

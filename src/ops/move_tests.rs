@@ -1028,6 +1028,20 @@ fn only_its_own_left_over_parts_go() {
     assert_eq!(v.state, State::Done, "{v:?}");
     assert!(!b.there(&own).exists() && !b.there(&format!("d/{own}")).exists());
     assert!(others.iter().all(|n| b.there(n).exists()) && b.there("d/x.txt").exists() && b.there("d/a.txt").exists());
+    // The same in a folder that stays as it is, and in those in it; not in one that isn't in the copied one.
+    b.write("here/d/sub/b.txt", b"whole");
+    let parts = [format!("there/d/{own}"), format!("there/d/sub/{own}"), format!("there/d/else/{own}")];
+    for n in &parts {
+        b.write(n, b"half");
+    }
+    for n in others {
+        b.write(&format!("there/d/sub/{n}"), b"half");
+    }
+    let v = wait(paste(vec![b.e("d")], b.server(), false, Conflict::KeepBoth));
+    assert_eq!(v.state, State::Done, "{v:?}");
+    let is = |n: &str| b.there(n.trim_start_matches("there/")).exists();
+    assert!(!is(&parts[0]) && !is(&parts[1]) && is(&parts[2]) && is("d/x.txt") && is("d/a.txt"));
+    assert!(others.iter().all(|n| is(&format!("d/sub/{n}"))) && is("d (1)/a.txt") && is("d (1)/sub/b.txt"));
 }
 
 #[test]

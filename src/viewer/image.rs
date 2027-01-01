@@ -523,12 +523,16 @@ pub fn camera(x: &super::exif::Exif) -> Option<String> {
 
 /// "f/1.8  1/120s  27mm  ISO 100".
 pub fn exposure(x: &super::exif::Exif) -> Option<String> {
+    let one = |v: f64| {
+        let s = format!("{v:.1}");
+        if crate::i18n::lang() == "en" { s } else { s.replace('.', ",") }
+    };
     let mut parts = vec![];
     if let Some(fnum) = x.f_number {
-        parts.push(format!("f/{fnum:.1}"));
+        parts.push(format!("f/{}", one(fnum as f64)));
     }
     if let Some(e) = x.exposure.filter(|e| *e > 0.0) {
-        parts.push(if e < 1.0 { format!("1/{}s", (1.0 / e).round() as i64) } else { format!("{e:.1}s") });
+        parts.push(if e < 1.0 { format!("1/{}s", (1.0 / e).round() as i64) } else { format!("{}s", one(e as f64)) });
     }
     if let Some(fl) = x.focal.filter(|f| *f > 0.0) {
         parts.push(format!("{fl:.0}mm"));

@@ -28,7 +28,9 @@ fn trust_dialog(win: &Window, u: &Untrusted, host: &str, on_trust: Rc<dyn Fn()>)
     let body = if ssh { f("This is the first connection to {host}. Check that its host key fingerprint matches the server's (ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub) before trusting it.", &[("host", &host)]) } else { f("{host} uses a certificate this phone doesn't trust. Only continue if this SHA-256 fingerprint matches your server's certificate.", &[("host", &host)]) };
     let d = adw::AlertDialog::new(Some(if ssh { t("Trust this server?") } else { t("Trust this certificate?") }), Some(&body));
     let b = vbox(8);
-    let fp = gtk::Label::builder().label(&u.fingerprint).wrap(true).wrap_mode(gtk::pango::WrapMode::Char).selectable(true).xalign(0.0).css_classes(["mono", "fingerprint"]).build();
+    // (A host key is one long word.)
+    let (shown, wrap) = if u.certificate { (crate::fs::tls::in_fours(&u.fingerprint), gtk::pango::WrapMode::WordChar) } else { (u.fingerprint.clone(), gtk::pango::WrapMode::Char) };
+    let fp = gtk::Label::builder().label(shown).wrap(true).wrap_mode(wrap).selectable(true).xalign(0.0).css_classes(["mono", "fingerprint"]).build();
     b.append(&fp);
     b.append(&label(t("No password is sent until you trust it."), &["dim-label", "caption"]));
     d.set_extra_child(Some(&b));
@@ -376,7 +378,11 @@ pub fn properties(win: &Window, e: FileEntry, on_changed: Rc<dyn Fn()>) {
 
 fn group_digits(n: u64) -> String {
     let s = n.to_string();
-    let sep = if crate::i18n::lang() == "en" { ',' } else { '.' };
+    let sep = match crate::i18n::lang() {
+        "en" => ',',
+        "fr" => '\u{202f}',
+        _ => '.',
+    };
     let mut out = String::new();
     for (i, c) in s.chars().enumerate() {
         if i > 0 && (s.len() - i) % 3 == 0 {
