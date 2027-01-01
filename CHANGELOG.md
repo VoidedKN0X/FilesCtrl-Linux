@@ -4,6 +4,14 @@ What changed in each release of FilesCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FilesCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.40 (2027-01-01)
+
+**An address as you have it.** When you add a server you can paste its whole address, for example "sftp://alex@nas:2222/home/alex", "smb://nas/photos" or "\\nas\photos". FilesCtrl puts the name, port, folder and user name in their own fields as soon as you leave the address field, so you can look at them before saving. What you had already filled in stays. Before, that only worked for WebDAV. From an address that belongs to another kind of server only the name is used.
+
+**Messages at the bottom are readable with large text.** With the text twice as large, a long message lost its first and last words behind its round ends. In German, French and Dutch, long words in messages are split where they should be.
+
+Seen on a PC with the phone's system: an SFTP and a WebDAV address typed into the form and taken apart, and a web address in the form for another kind (the other kinds only in an automatic test); the longest messages in German and French on a screen of 360 points, in normal and double text; 17 pages in German and French on that screen; 400 starts, half of them on one processor core and half of them with the app lock on. On a Fairphone 6: the update from the version before with a PIN, a wrong and the right PIN, and five locked starts. Not seen on the phone itself: the form with a pasted address.
+
 ## v1.0.39 (2027-01-01)
 
 **Adding a server.** A port over 65535 and a time limit under 2 or over 120 seconds are marked in red and can't be saved; before, they were changed without a word. Left empty, the field stands for the usual value. When you choose a jump host, the sheet now shows why a server isn't offered; that sentence sat below its edge. With large text the titles beside the SSH key and the NFS version are no longer squeezed into single letters.
