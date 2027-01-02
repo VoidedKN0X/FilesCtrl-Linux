@@ -4,6 +4,15 @@ What changed in each release of FilesCtrl for Linux, newest first. Every release
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.FilesCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.41 (2027-01-02)
+
+**Fixed**
+
+- With the phone on its side and the keyboard open there is only a low strip left for the app. The field you type in now stays in sight there in more cases, also with very large text
+- A newer library for the connection with the phone's keyring, where the app keeps its keys
+
+Tested on a PC with the phone's system and made-up files: files renamed, copied, packed as ZIP and deleted; an SFTP server added; 400 starts with and without a PIN. On a Fairphone 6: the update from 1.0.40 with a PIN, a wrong and the right PIN, five starts while locked. Not tried: real network drives.
+
 ## v1.0.40 (2027-01-01)
 
 **An address as you have it.** When you add a server you can paste its whole address, for example "sftp://alex@nas:2222/home/alex", "smb://nas/photos" or "\\nas\photos". FilesCtrl puts the name, port, folder and user name in their own fields as soon as you leave the address field, so you can look at them before saving. What you had already filled in stays. Before, that only worked for WebDAV. From an address that belongs to another kind of server only the name is used.
